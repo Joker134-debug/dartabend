@@ -5,8 +5,17 @@ const fs = require('fs'), path = require('path'), crypto = require('crypto');
 const root = path.join(__dirname, '..'), read = f => fs.readFileSync(path.join(root, f), 'utf8');
 const font = (fam, file, w) => `@font-face{font-family:"${fam}";font-weight:${w};font-display:swap;src:url(data:font/woff2;base64,${fs.readFileSync(path.join(root, 'src/fonts', file)).toString('base64')}) format("woff2")}`;
 const css = [font('Inter', 'inter.woff2', '100 900'), read('src/style.css')].join('\n');
+/* Content-Security-Policy: Nur die eigenen Skripte laufen (per Prüfsumme), Daten gehen nur an erlaubte Adressen.
+   Braucht der Online-Modus einen Server, gehört dessen Adresse hier hinein, z. B. 'wss://…'. */
+const SERVER = [];
+const csp = web => {
+  const hashes = [...js.matchAll(/<script>([\s\S]*?)<\/script>/g)].map(m => `'sha256-${crypto.createHash('sha256').update(m[1]).digest('base64')}'`);
+  const rules = ["default-src 'none'", `script-src ${hashes.join(' ')}`, "style-src 'unsafe-inline'", "img-src 'self' data:", 'font-src data:',
+    `connect-src ${[...(web ? ["'self'"] : []), ...SERVER].join(' ') || "'none'"}`, ...(web ? ["manifest-src 'self'", "worker-src 'self'"] : []), "base-uri 'none'", "form-action 'none'"];
+  return `<meta http-equiv="Content-Security-Policy" content="${rules.join('; ')}"><meta name="referrer" content="no-referrer">\n`;
+};
 const js = ['engine', 'store', 'board', 'app'].map(f => `<script>\n${read(`src/${f}.js`)}</script>`).join('\n');
-const page = head => read('src/index.html').replace('<!--HEAD-->', () => head + `<style>\n${css}</style>`).replace('<!--SCRIPTS-->', () => js);
+const page = (head, web) => read('src/index.html').replace('<!--HEAD-->', () => csp(web) + head + `<style>\n${css}</style>`).replace('<!--SCRIPTS-->', () => js);
 fs.rmSync(path.join(root, 'dist'), { recursive: true, force: true });
 fs.rmSync(path.join(root, 'docs'), { recursive: true, force: true });
 fs.mkdirSync(path.join(root, 'dist')); fs.mkdirSync(path.join(root, 'docs'));
@@ -14,7 +23,7 @@ fs.writeFileSync(path.join(root, 'docs/.nojekyll'), '');
 fs.writeFileSync(path.join(root, 'dist/Dartabend.html'), page(`<link rel="icon" href="data:image/png;base64,${fs.readFileSync(path.join(root, 'src/icons/icon-192.png')).toString('base64')}">\n`));
 const web = page(`<link rel="manifest" href="manifest.webmanifest"><link rel="icon" href="icon-192.png"><link rel="apple-touch-icon" href="icon-180.png">
 <meta name="apple-mobile-web-app-capable" content="yes"><meta name="apple-mobile-web-app-title" content="Dartabend"><meta name="theme-color" media="(prefers-color-scheme: light)" content="#eef0f6"><meta name="theme-color" media="(prefers-color-scheme: dark)" content="#0b0b10"><meta name="apple-mobile-web-app-status-bar-style" content="default">
-`);
+`, true);
 fs.writeFileSync(path.join(root, 'docs/index.html'), web);
 fs.writeFileSync(path.join(root, 'docs/manifest.webmanifest'), JSON.stringify({ name: 'Dartabend', short_name: 'Dartabend', lang: 'de', start_url: './', scope: './', display: 'standalone',
   background_color: '#0b0b10', theme_color: '#0b0b10', icons: [192, 512].map(s => ({ src: `icon-${s}.png`, sizes: `${s}x${s}`, type: 'image/png' })) }, null, 1));
