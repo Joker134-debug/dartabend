@@ -4,7 +4,7 @@
 <meta name="claude:search" content="Dart-Zähler für mehrere Spieler an einem Gerät: 301, 501, 701 und Cricket mit Legs und Sätzen, Average, Doppelquote, Checkout-Vorschlägen und Statistik. Eingabe als Summe, über Tasten oder direkt auf der gezeichneten Dartscheibe. Darts scoreboard, scorer, counter.">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover,interactive-widget=resizes-content">
 <meta name="color-scheme" content="light dark">
-<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'sha256-V6DhvgpnuqeRPk+J63lK2gTDf3GE+bx/myJAVFpSfNg=' 'sha256-aqlsy+Yfg4fDBmuV4O9Hn9x5qeJcx4rRNjM0TFFZrCc=' 'sha256-s1JqFjyRXlIvsndjMIXVEpNERm1LvsNSKZ+fgA10S0I=' 'sha256-1kzh/3ZDj3HK6vkeCv7PuAehM0O3UX3BJlOeGE2rQzk=' 'sha256-aTGyGW/LkjBo9kl6q0LVvk9FNkGTFNwQnlWCjBWD9AE=' 'sha256-2eOqLK0jEPwSeaHKGvZn1oWoC3PPPJmX+1gtrkdJW/g=' 'sha256-Q34P5a/ifKN5+RTRA2Vkw6u9If/TlqQ2gpCvqoYlW4o=' 'sha256-x46xeFB/UNwiGSkq1qG5S3lQ5rKbVRxjONuN/NW3cf4=' 'sha256-j/iUfWtpsiMAWrWfAj1OOPi2YKzOwT7jXXgz7dVbIrg='; style-src 'unsafe-inline'; img-src 'self' data:; font-src data:; connect-src 'self' https://0.peerjs.com wss://0.peerjs.com; manifest-src 'self'; worker-src 'self'; base-uri 'none'; form-action 'none'"><meta name="referrer" content="no-referrer">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'sha256-V6DhvgpnuqeRPk+J63lK2gTDf3GE+bx/myJAVFpSfNg=' 'sha256-aqlsy+Yfg4fDBmuV4O9Hn9x5qeJcx4rRNjM0TFFZrCc=' 'sha256-8xaF+CqoKI8oEP36LYa9jaJybwxqEZh8YOJllnTHMfs=' 'sha256-9c9cOUecsIltXotQYZ+AlDcZ0lgvdsONx4U6HeGo7Z4=' 'sha256-aTGyGW/LkjBo9kl6q0LVvk9FNkGTFNwQnlWCjBWD9AE=' 'sha256-2eOqLK0jEPwSeaHKGvZn1oWoC3PPPJmX+1gtrkdJW/g=' 'sha256-Q34P5a/ifKN5+RTRA2Vkw6u9If/TlqQ2gpCvqoYlW4o=' 'sha256-x46xeFB/UNwiGSkq1qG5S3lQ5rKbVRxjONuN/NW3cf4=' 'sha256-rQ2vA3gjnXs9apFUKxDkPxwCRFw6Wy2tvKP0TLDmNvA='; style-src 'unsafe-inline'; img-src 'self' data:; font-src data:; connect-src 'self' https://0.peerjs.com wss://0.peerjs.com; manifest-src 'self'; worker-src 'self'; base-uri 'none'; form-action 'none'"><meta name="referrer" content="no-referrer">
 <link rel="manifest" href="manifest.webmanifest"><link rel="icon" href="icon-192.png"><link rel="apple-touch-icon" href="icon-180.png">
 <meta name="apple-mobile-web-app-capable" content="yes"><meta name="apple-mobile-web-app-title" content="Dartabend"><meta name="theme-color" media="(prefers-color-scheme: light)" content="#eef0f6"><meta name="theme-color" media="(prefers-color-scheme: dark)" content="#0b0b10"><meta name="apple-mobile-web-app-status-bar-style" content="default">
 <style>
@@ -404,6 +404,15 @@ textarea{width:100%;height:170px;border:0;border-radius:20px;background:var(--fi
 .extra{margin:12px -4px 0}.extra .ic{width:20px;height:20px}.extra button{min-height:44px}
 @media(max-width:600px){.wideseg .seg{flex:0 1 262px}.wideseg .seg button{font-size:13px}}
 @media(min-width:960px) and (max-height:820px){.home .setup{position:relative}.home .extra{position:absolute;top:-2px;right:0;margin:0}.home .foot{margin-top:4px;font-size:13px}}
+
+/* ---------- Computergegner ---------- */
+.person.bot .avatar{background:linear-gradient(rgb(var(--a)),rgb(var(--b)));color:#fff}
+.bots h3{font-size:15px;font-weight:600;color:var(--soft);margin:18px 6px 8px}
+.bots .foe{width:100%}.bots .foe .txt{flex:1;min-width:0;text-align:left}.bots .foe .txt b,.bots .foe small{display:block;white-space:normal}
+.bots .foe .tick{width:26px;height:26px;margin-left:12px;border-radius:50%;box-shadow:inset 0 0 0 2px var(--line);display:flex;align-items:center;justify-content:center;flex:none}
+.bots .foe.chosen .tick{background:linear-gradient(rgb(var(--a)),rgb(var(--b)));color:#fff;box-shadow:none}
+.bots .tick .ic{width:16px;height:16px;margin:0;color:#fff;stroke-width:3}
+.bots .stack{position:-webkit-sticky;position:sticky;bottom:-20px;margin:14px -20px -20px;padding:4px 20px 20px;background:var(--solid)}
 </style>
 </head><body><div id="bg" aria-hidden="true"><i class="show"></i><i></i></div><span id="probe" aria-hidden="true">000</span><div id="app"></div><div id="splash" role="status"></div>
 <script>
@@ -723,17 +732,46 @@ textarea{width:100%;height:170px;border:0;border-radius:20px;background:var(--fi
 </script>
 <script>
 /* Computergegner. Zielt wie ein Mensch und streut um den Zielpunkt, gerechnet auf der echten Scheibe in Millimetern.
-   Die Stärke steckt in der Spielerkennung: "bot-45" spielt bei 501 Double Out ungefähr Average 45. */
+   Jeder Gegner hat eine feste Kennung, an der gespeicherte Spiele hängen: Kennungen nie umbenennen oder neu vergeben. */
 (function (root) {
   'use strict';
   var E = root.Engine || (typeof require !== 'undefined' && require('./engine.js'));
   var ORDER = [20, 1, 18, 4, 13, 6, 10, 15, 2, 17, 3, 19, 7, 16, 8, 11, 14, 9, 12, 5];
-  /* Streuung in mm je Stärke, ermittelt über je 10.000 Legs, Kontrolle in test/bot.test.js */
-  var LEVELS = { 30: 26, 45: 17.6, 60: 13.1, 80: 9.3 };
+  /* [Average, Streuung in mm] bei 501 Double Out, ermittelt über je 5.000 bis 12.000 Legs, Kontrolle in test/bot.test.js */
+  var SPREAD = [[18, 40.2], [24, 31.5], [30, 26], [38, 20.7], [45, 17.6], [52, 15.27], [60, 13.1], [70, 10.96], [80, 9.3], [90, 7.68], [95, 7.01], [98, 6.64], [102, 6.18]];
+
+  /* Erfundene Gegner, vom Anfänger bis zum Profi */
+  var FUN = [
+    { id: 'bot-18', name: 'Hermanski', avg: 18, text: 'Für Noobs. Trifft die Scheibe, meistens.' },
+    { id: 'bot-24', name: 'Wackel-Werner', avg: 24, text: 'Zielt auf die 20, trifft die Lampe.' },
+    { id: 'bot-30', name: 'Bierdeckel-Bernd', avg: 30, text: 'Wird mit jedem Bier besser, sagt er.' },
+    { id: 'bot-38', name: 'Kneipen-Kalle', avg: 38, text: 'Wirft seit 30 Jahren. Merkt man kaum.' },
+    { id: 'bot-45', name: 'Triple-Toni', avg: 45, text: 'Redet nur von der einen 180.' },
+    { id: 'bot-52', name: 'Doppel-Doris', avg: 52, text: 'Lächelt nett und macht dann aus.' },
+    { id: 'bot-60', name: 'Checkout-Chantal', avg: 60, text: 'Kennt jeden Weg nach Hause.' },
+    { id: 'bot-70', name: 'Bullseye-Bärbel', avg: 70, text: 'Hat ihre eigenen Pfeile dabei. Immer.' },
+    { id: 'bot-80', name: 'Robo-Rudi', avg: 80, text: 'Blinzelt nicht. Schwitzt nicht.' }];
+  /* Weltspitze: Reihenfolge nach der PDC Order of Merit (Setzliste der WM, Stand 30.11.2026), Averages der letzten
+     12 Monate laut dartsorakel.com, abgerufen am 27.12.2026. Nur Namen und Zahlen, keine Bilder oder Logos.
+     Vor einer bezahlten Fassung oder Werbung die echten Namen entfernen oder erlauben lassen. */
+  var TOP_DATE = '30.11.2026';
+  var TOP = [
+    { id: 'bot-littler', name: 'Luke Littler', avg: 101.23 }, { id: 'bot-van-veen', name: 'Gian van Veen', avg: 95.33 },
+    { id: 'bot-price', name: 'Gerwyn Price', avg: 98.33 }, { id: 'bot-humphries', name: 'Luke Humphries', avg: 99.78 },
+    { id: 'bot-clayton', name: 'Jonny Clayton', avg: 95.56 }, { id: 'bot-van-gerwen', name: 'Michael van Gerwen', avg: 96.38 },
+    { id: 'bot-ross-smith', name: 'Ross Smith', avg: 96.15 }, { id: 'bot-wade', name: 'James Wade', avg: 95.04 },
+    { id: 'bot-aspinall', name: 'Nathan Aspinall', avg: 96.07 }, { id: 'bot-bunting', name: 'Stephen Bunting', avg: 95.04 }];
   /* Ringgrenzen: echte Scheibe und gezeichnete Scheibe (src/board.js) */
   var REAL = [0, 6.35, 15.9, 99, 107, 162, 170, 225], DRAWN = [0, 13, 28, 88, 112, 148, 174, 216];
 
-  function levelOf(id) { var m = /^bot-(30|45|60|80)$/.exec(id); return m ? +m[1] : 0; }
+  function find(id) { return FUN.concat(TOP).filter(function (b) { return b.id === id; })[0] || null; }
+  function levelOf(id) { var b = find(id); return b ? b.avg : 0; }
+  function spread(avg) {
+    var i = 1;
+    while (i < SPREAD.length - 1 && SPREAD[i][0] < avg) i++;
+    var x = SPREAD[i - 1], y = SPREAD[i];
+    return x[1] + (y[1] - x[1]) * (avg - x[0]) / (y[0] - x[0]);
+  }
 
   function point(code) {
     if (code === 'D25') return [0, 0];
@@ -790,14 +828,14 @@ textarea{width:100%;height:170px;border:0;border-radius:20px;background:var(--fi
   function aim(s) { return s.cfg.game === 'cricket' ? aimCricket(s) : aimX01(s); }
 
   /* Ein Wurf: { code, x, y }, x und y in den Maßen der gezeichneten Scheibe */
-  function dart(s, level, rnd) {
+  function dart(s, avg, rnd) {
     rnd = rnd || Math.random;
-    var t = point(aim(s)), a = Math.sqrt(-2 * Math.log(1 - rnd())) * LEVELS[level], w = 2 * Math.PI * rnd();
+    var t = point(aim(s)), a = Math.sqrt(-2 * Math.log(1 - rnd())) * spread(avg), w = 2 * Math.PI * rnd();
     var x = t[0] + a * Math.cos(w), y = t[1] + a * Math.sin(w), at = drawn(x, y);
     return { code: land(x, y), x: at.x, y: at.y };
   }
 
-  var api = { LEVELS: LEVELS, levelOf: levelOf, aim: aim, dart: dart, point: point, land: land };
+  var api = { FUN: FUN, TOP: TOP, TOP_DATE: TOP_DATE, find: find, levelOf: levelOf, aim: aim, dart: dart, point: point, land: land };
   if (typeof module !== 'undefined' && module.exports) module.exports = api;
   else root.Bot = api;
 })(typeof self !== 'undefined' ? self : this);
@@ -810,7 +848,7 @@ textarea{width:100%;height:170px;border:0;border-radius:20px;background:var(--fi
 
   function fresh() {
     return { v: 1, players: [], picked: [], current: null, tour: null, history: [],
-      setup: { game: 'x01', start: 501, in: 'single', out: 'double', variant: 'standard', legs: 2, sets: 1, bot: 45 },
+      setup: { game: 'x01', start: 501, in: 'single', out: 'double', variant: 'standard', legs: 2, sets: 1 },
       settings: { input: 'sum', askDoubles: true, voice: false, theme: 'auto' } };
   }
 
@@ -1003,12 +1041,12 @@ textarea{width:100%;height:170px;border:0;border-radius:20px;background:var(--fi
     d.players = untangle(list(raw.players).map(cleanPlayer).filter(human));
     d.history = list(raw.history).map(cleanMatch).filter(Boolean);
     d.picked = list(raw.picked).filter(function (id, i, all) {
-      return all.indexOf(id) === i && (/^bot-(30|45|60|80)$/.test(id) || d.players.some(function (p) { return p.id === id && !p.into; }));
-    }).filter(function (id, i, all) { return !isBot(id) || all.filter(isBot)[0] === id; }).slice(0, 8);
+      return all.indexOf(id) === i && (root.Bot.find(id) || d.players.some(function (p) { return p.id === id && !p.into; }));
+    }).slice(0, 8);
     d.tour = cleanTour(raw.tour);
     d.current = cleanCurrent(raw.current);
     d.setup = pickValid(base.setup, raw.setup, { game: among(['x01', 'cricket']), start: among([301, 501, 701]), in: among(['single', 'double']),
-      out: among(['single', 'double', 'master']), variant: among(['standard', 'cutthroat']), legs: upTo15, sets: upTo15, bot: among([30, 45, 60, 80]) });
+      out: among(['single', 'double', 'master']), variant: among(['standard', 'cutthroat']), legs: upTo15, sets: upTo15 });
     d.settings = pickValid(base.settings, raw.settings, { input: among(['sum', 'keys', 'board']), askDoubles: among([true, false]), voice: among([true, false]), theme: among(['auto', 'light', 'dark']) });
     return d;
   }
@@ -1824,7 +1862,7 @@ self.DART_API="";
     settings: '<path d="M4 7h9M19 7h1M4 17h1M11 17h9"/><circle cx="16" cy="7" r="2.6"/><circle cx="8" cy="17" r="2.6"/>',
     undo: '<path d="M8 5 4 9l4 4M4 9h10a6 6 0 0 1 0 12h-3"/>',
     more: '<g fill="currentColor" stroke="none"><circle cx="5" cy="12" r="1.9"/><circle cx="12" cy="12" r="1.9"/><circle cx="19" cy="12" r="1.9"/></g>',
-    plus: '<path d="M12 5v14M5 12h14"/>', minus: '<path d="M5 12h14"/>', back: '<path d="M15 5l-7 7 7 7"/>', next: '<path d="M9 5l7 7-7 7"/>',
+    plus: '<path d="M12 5v14M5 12h14"/>', check: '<path d="M5 12.500l4.500 4.500L19 7.500"/>', minus: '<path d="M5 12h14"/>', back: '<path d="M15 5l-7 7 7 7"/>', next: '<path d="M9 5l7 7-7 7"/>',
     del: '<path d="M9 5h10a2 2 0 0 1 2 2v10a2 2 0 0 1-2 2H9l-6-7zM12 9.5l5 5M17 9.5l-5 5"/>',
     shuffle: '<path d="M3 7h4l9 10h5M3 17h4l3-3.300M13 10.300 16 7h5M18 4l3 3-3 3M18 14l3 3-3 3"/>',
     rotate: '<path d="M20 11a8 8 0 1 0-2 6M20 5v6h-6"/>',
@@ -1847,15 +1885,18 @@ self.DART_API="";
   function save() { saveFailed = !S.save(db); }
   function isBot(id) { return !!B.levelOf(id); }
   /* Zusammengeführte Spieler führen immer zu dem, für den sie zählen */
-  function byId(id) { return isBot(id) ? { id: id, name: 'Computer' } : S.rootOf(db.players, id); }
+  function byId(id) { return isBot(id) ? B.find(id) : S.rootOf(db.players, id); }
   function visible() { return db.players.filter(function (p) { return !p.hidden && !p.into; }); }
   function nameOf(p) { var x = byId(p.id); return x ? x.name : p.name; }
 
   /* Jeder Spieler hat eine feste Farbe: hell für Flächen, dunkel für den Verlauf */
   var COLORS = [['10,125,255', '0,74,200'], ['255,55,95', '196,12,60'], ['32,166,84', '8,108,52'], ['255,122,20', '196,72,0'],
     ['168,80,240', '110,32,186'], ['14,154,178', '4,96,120'], ['104,98,245', '62,52,200'], ['196,142,0', '136,92,0']];
+  /* Computergegner tragen gedecktere Farben als die Menschen */
+  var BOT_COLORS = [['122,134,92', '72,84,48'], ['150,108,84', '96,62,42'], ['112,116,136', '62,66,84'], ['150,92,116', '98,48,70'], ['84,128,134', '40,78,86'], ['142,122,72', '90,72,30'], ['112,100,152', '66,54,104']];
   function colorOf(id) {
-    if (isBot(id)) return ['112,116,136', '62,66,84'];
+    if (id === 'bot') return ['112,116,136', '62,66,84'];
+    if (isBot(id)) return BOT_COLORS[B.FUN.concat(B.TOP).map(function (b) { return b.id; }).indexOf(id) % BOT_COLORS.length];
     id = S.rootId(db.players, id);
     function at(ps) { return ps.map(function (p) { return p.id; }).indexOf(id); }
     var i = at(db.players.filter(function (p) { return !p.into; })), guests = state ? state.players : ui.lobby ? ui.lobby.players : room && room.players ? room.players() : [];
@@ -1866,7 +1907,7 @@ self.DART_API="";
     var w = name.split(' ');
     return Array.from(w[0])[0].toUpperCase() + (w[1] ? Array.from(w[w.length - 1])[0].toUpperCase() : '');
   }
-  function avatar(p) { return '<span class="avatar" style="' + tint(p.id) + '" aria-hidden="true">' + (isBot(p.id) ? ic('bot') : esc(initials(nameOf(p)))) + '</span>'; }
+  function avatar(p) { return '<span class="avatar" style="' + tint(p.id) + '" aria-hidden="true">' + (p.id === 'bot' ? ic('bot') : esc(initials(nameOf(p)))) + '</span>'; }
 
   function cfgText(c) {
     var t = c.game === 'x01'
@@ -1923,14 +1964,12 @@ self.DART_API="";
       btn('inc', k, ic('plus'), '', ' aria-label="' + (k === 'legs' ? 'Legs' : 'Sätze') + ' mehr"' + (v >= 15 ? ' disabled' : '')) + '</div></div>';
   }
   function people(local) {
-    var bot = botPick();
-    return '<div class="people">' + visible().map(function (p) {
+    return '<div class="people">' + visible().concat(local ? db.picked.filter(isBot).map(byId) : []).map(function (p) {
       var i = db.picked.indexOf(p.id);
       return btn('pick', p.id, avatar(p) + (i >= 0 ? '<i>' + (i + 1) + '</i>' : '') + '<span>' + esc(p.name) + '</span>', 'person' + (i >= 0 ? ' on' : ''), ' style="' + tint(p.id) + '" aria-pressed="' + (i >= 0) + '"');
     }).join('') + btn('add', '', '<span class="avatar">' + ic('plus') + '</span><span>Neu</span>', 'person new', ' aria-label="Spieler hinzufügen"') +
-      (local ? btn('bot', '', avatar({ id: bot || 'bot-45', name: 'Computer' }) + (bot ? '<i>' + (db.picked.indexOf(bot) + 1) + '</i>' : '') + '<span>Computer</span>', 'person' + (bot ? ' on' : ''), ' style="' + tint('bot-45') + '" aria-pressed="' + !!bot + '"') : '') + '</div>';
+      (local ? btn('bots', '', avatar({ id: 'bot', name: '' }) + '<span>Computer</span>', 'person new bot', ' aria-label="Computergegner auswählen"') : '') + '</div>';
   }
-  function botPick() { return db.picked.filter(isBot)[0]; }
   function humans() { return db.picked.filter(function (id) { return !isBot(id); }); }
   function home() {
     var c = db.setup, cur = db.current, n = db.picked.length;
@@ -1938,7 +1977,6 @@ self.DART_API="";
       (N.available() ? btn('view', 'online', ic('globe') + 'Online', 'glass', ' aria-label="Online gegen Freunde"') : '') + '</div>' +
       (cur ? btn('resume', '', '<span class="avatars">' + cur.cfg.players.slice(0, 4).map(avatar).join('') + '</span><span class="txt"><b>Weiterspielen</b><small>' + esc(cur.cfg.players.map(nameOf).join(' gegen ')) + '</small></span>' + ic('next'), 'resume glass') : '') +
       '<h2>Spieler</h2>' + people(true) +
-      (botPick() ? '<div class="list">' + cell('Stärke', seg('level', B.levelOf(botPick()), [[30, 'Leicht'], [45, 'Mittel'], [60, 'Stark'], [80, 'Profi']], 'Stärke des Computers'), 'wideseg') + '</div><p class="foot">Spielt bei 501 ungefähr Average ' + B.levelOf(botPick()) + '.</p>' : '') +
       (n > 1 ? '<div class="chips">' + btn('shuffle', '', ic('shuffle') + 'Auslosen') + btn('rotate', '', ic('rotate') + 'Reihenfolge drehen') + '</div>' : '') +
       '<h2>Spiel</h2><div class="modes">' + [[301, '301'], [501, '501'], [701, '701'], ['cricket', 'Cricket']].map(function (m) {
         var on = String(m[0]) === String(c.game === 'cricket' ? 'cricket' : c.start);
@@ -2023,7 +2061,7 @@ self.DART_API="";
   function botTurn() { return !!state && !net() && state.winner < 0 && isBot(state.players[state.turn].id); }
   function mayThrow() { return !net() ? !botTurn() : isMine(state.players[state.turn].id) && !ui.sent && (!isGuest() || !!room && room.online); }
   function mayUndo() {
-    if (!db.current.events.length) return false;
+    if (!db.current.events.length || !state.players.some(function (p) { return !isBot(p.id); })) return false;
     if (!net() && !state.legNo && !state.players.some(function (p, i) { return !isBot(p.id) && (p.visits || (i === state.turn && state.visit.darts.length)); })) return false;
     return !net() || (isMine(N.lastBy(db.current)) && !ui.sent && (!isGuest() || !!room && room.online));
   }
@@ -2038,7 +2076,7 @@ self.DART_API="";
   }
   function waiting() {
     var p = state.players[state.turn], d = state.visit.darts, me = isMine(p.id);
-    if (botTurn()) return slots() + '<div class="boardpad watch">' + window.Board.svg(false, ui.hits) + '</div><p class="hint">Der Computer wirft.</p>';
+    if (botTurn()) return slots() + '<div class="boardpad watch">' + window.Board.svg(false, ui.hits) + '</div><p class="hint">' + esc(nameOf(p)) + ' wirft.</p>';
     return '<div class="wait" style="' + tint(p.id) + '">' + avatar(p) + '<b>' + esc(nameOf(p)) + (me ? ' ist dran' : ' wirft') + '</b><span>' +
       (d.length ? d.map(E.dartLabel).join(', ') : me ? 'Einen Moment …' : 'Die Eingabe kommt vom anderen Gerät.') + '</span></div>';
   }
@@ -2364,7 +2402,7 @@ self.DART_API="";
   function balance(a, b) {
     var all = Object.create(null);
     [a, b].forEach(function (l) { Object.keys(l).forEach(function (k) {
-      var key = isBot(k) ? 'bot' : k, d = all[key] = all[key] || { p: l[k].p, w: 0, l: 0 };
+      var d = all[k] = all[k] || { p: l[k].p, w: 0, l: 0 };
       d.w += l[k].w; d.l += l[k].l;
     }); });
     var rows = Object.keys(all).map(function (k) { return all[k]; }).sort(function (x, y) { return y.w + y.l - x.w - x.l; });
@@ -2412,7 +2450,7 @@ self.DART_API="";
     var m = ui.modal;
     if (!m) return '';
     var fresh = !m.seen; m.seen = true;
-    return '<div class="veil' + (fresh ? ' fresh' : '') + '"><div class="sheet glass" role="dialog" aria-modal="true" aria-label="' + esc(m.title) + '"><h2>' + esc(m.title) + '</h2>' + (m.text ? '<p>' + esc(m.text) + '</p>' : '') + (m.html || '') +
+    return '<div class="veil' + (fresh ? ' fresh' : '') + '"><div class="sheet glass ' + (m.cls || '') + '" role="dialog" aria-modal="true" aria-label="' + esc(m.title) + '"><h2>' + esc(m.title) + '</h2>' + (m.text ? '<p>' + esc(m.text) + '</p>' : '') + (m.html || '') +
       '<div class="' + (m.row ? 'choices' : 'stack') + '">' + m.buttons.map(function (b, i) { return btn('m', i, esc(b[0]), b[2] || ''); }).join('') + '</div></div></div>';
   }
   function ask(title, buttons, more) { ui.modal = Object.assign({ title: title, buttons: buttons }, more); }
@@ -2421,6 +2459,21 @@ self.DART_API="";
     ask('Wer spielt mit?', [['Fertig', function () {}]], { text: ui.added || (full ? 'Es können höchstens 8 gleichzeitig spielen.' : ''), focus: '#newname',
       html: '<form class="field"><input id="newname" name="n" maxlength="20" autocomplete="off" autocapitalize="words" placeholder="Name" aria-label="Name"><button class="primary">Hinzufügen</button></form>' });
     ui.added = '';
+  }
+
+  /* Auswahl der Computergegner. Bleibt nach dem Antippen offen, damit man mehrere nehmen kann. */
+  function botSheet(again) {
+    function rows(l, top) {
+      return '<div class="list">' + l.map(function (b, i) {
+        var on = db.picked.indexOf(b.id) >= 0;
+        return btn('foe', b.id, avatar(b) + '<span class="txt pad-l"><b>' + esc(b.name) + '</b><small>' + (top ? 'Platz ' + (i + 1) + ' der Welt' : esc(b.text)) + '</small></span><b class="score">' + dec(b.avg, 0) + '</b><i class="tick">' + (on ? ic('check') : '') + '</i>',
+          'cell foe' + (on ? ' chosen' : ''), ' style="' + tint(b.id) + '" aria-pressed="' + on + '"');
+      }).join('') + '</div>';
+    }
+    ask('Computergegner', [['Fertig', function () {}, 'primary']], { cls: 'bots', seen: again,
+      text: db.picked.length >= 8 ? 'Es können höchstens 8 gleichzeitig spielen.' : 'Die Zahl ist der ungefähre Average bei 501 mit Double Out.',
+      html: '<h3>Für die Kneipe</h3>' + rows(B.FUN) + '<h3>Top 10 der Welt</h3>' + rows(B.TOP, true) +
+        '<p class="foot">PDC-Rangliste vom ' + B.TOP_DATE + ', Averages der letzten zwölf Monate laut Darts Orakel. Computer mit der Stärke dieser Spieler. Sie haben mit dieser App nichts zu tun.</p>' });
   }
 
   /* Restpunkte so groß wie möglich: man liest sie aus gut zwei Metern Entfernung */
@@ -2490,9 +2543,11 @@ self.DART_API="";
     var f = document.activeElement, key = f && f.dataset && f.dataset.a ? '[data-a="' + f.dataset.a + '"][data-v="' + f.dataset.v + '"]' : null;
     if (ui.view !== 'game') checkNew();
     theme(); ambient();
+    var sheet = el.querySelector('.sheet.bots'), down = sheet ? sheet.scrollTop : 0;
     var y = ui.view === 'game' ? 0 : (el.querySelector('.people') || {}).scrollLeft;
     el.innerHTML = (ui.view === 'game' && state ? game() : ui.view === 'stats' ? stats() : ui.view === 'settings' ? settings() : ui.view === 'online' ? online() : ui.view === 'tour' && db.tour ? tour() : R.page(ui.view) || home()) + modal();
     if (y && el.querySelector('.people')) el.querySelector('.people').scrollLeft = y;
+    if (down && (sheet = el.querySelector('.sheet.bots'))) sheet.scrollTop = down;
     fit(); motion(); botNext();
     ui.fx = null;
     if (ui.roll) { countDown(ui.roll[0], ui.roll[1], ui.roll[2]); ui.roll = null; }
@@ -2523,7 +2578,7 @@ self.DART_API="";
       ui.hits = ui.hits.slice(0, state.visit.darts.length).concat({ x: d.x, y: d.y });
       if (first) ui.hits = ui.hits.slice(-1);
       commit(d.code);
-      if (state.last && !ui.toast && state.winner < 0 && state.cfg.game === 'x01') toast('Computer wirft ' + state.last.pts, p);
+      if (state.last && !ui.toast && state.winner < 0 && state.cfg.game === 'x01') toast(nameOf(p) + ' wirft ' + state.last.pts, p);
       render();
     }, Math.max(0, splashEnd - Date.now()) + (first ? 1100 : 750));
   }
@@ -2696,12 +2751,12 @@ self.DART_API="";
     },
     add: addSheet,
     install: function () { var e = installer; installer = null; if (e) e.prompt(); },
-    bot: function () {
-      var b = botPick();
-      if (b) db.picked.splice(db.picked.indexOf(b), 1); else if (db.picked.length < 8) db.picked.push('bot-' + (db.setup.bot || 45));
-      save();
+    bots: function () { botSheet(); },
+    foe: function (id) {
+      var i = db.picked.indexOf(id);
+      if (i >= 0) db.picked.splice(i, 1); else if (db.picked.length < 8) db.picked.push(id);
+      save(); botSheet(true);
     },
-    level: function (v) { db.picked[db.picked.indexOf(botPick())] = 'bot-' + v; db.setup.bot = +v; save(); },
     tour: function () {
       if (db.tour) return act.view('tour');
       var ids = humans();

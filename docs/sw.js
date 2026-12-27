@@ -1,7 +1,7 @@
 /* Offline-Betrieb: erst Netz versuchen (für Updates), sonst die gespeicherte Fassung.
    Bei schlechtem Empfang wartet niemand länger als WAIT, die neue Fassung kommt dann beim nächsten Start. */
 var WAIT = 3000;
-var CACHE = 'dart-d7e0bf362d';
+var CACHE = 'dart-8aa87e0f07';
 var FILES = ['./', 'manifest.webmanifest', 'icon-180.png', 'icon-192.png', 'icon-512.png'];
 self.addEventListener('install', function (e) {
   e.waitUntil(caches.open(CACHE).then(function (c) { return c.addAll(FILES); }).then(function () { return self.skipWaiting(); }));
