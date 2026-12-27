@@ -12,6 +12,7 @@ async function open(w, h, names, scheme = 'dark') {
   p.shot = async n => shots && await p.waitForTimeout(350) === undefined && p.screenshot({ path: path.join(shots, n + '.png') });
   p.one = () => p.locator('[data-a=dec][data-v=legs]').click();
   p.sum = async n => { await p.keyboard.type(String(n)); await p.keyboard.press('Enter'); if (await p.locator('.sheet').count()) await p.locator('.sheet button').first().click(); };
+  p.foe = async (...names) => { await p.t('Computergegner auswählen'); for (const n of names) await p.locator('.foe', { hasText: n }).click(); await p.t('Fertig'); };
   p.wide = async () => a.ok(await p.evaluate(() => document.documentElement.scrollWidth <= innerWidth), 'Seite zu breit');
   await p.t('Spieler hinzufügen'); for (const n of names) { await p.fill('#newname', n); await p.t('Hinzufügen'); } await p.t('Fertig');
   return p;
@@ -41,16 +42,32 @@ test('Madhouse mit einzelnem Pfeil, aber nicht bei Single Out', async () => {
 });
 
 test('Computer wirft selbst, Eingabe ist gesperrt, Rückgängig überspringt ihn', async () => {
-  const p = await open(1024, 768, ['Anna'], 'light'); await p.t('Computer'); await p.t('Profi'); await p.shot('bot_start'); await p.t('301'); await p.t('Spiel starten');
+  const p = await open(1024, 768, ['Anna'], 'light'); await p.foe('Robo-Rudi'); await p.shot('bot_start'); await p.t('301'); await p.t('Spiel starten');
   await p.t('60'); a.equal(await p.locator('.keys').count(), 0); await p.keyboard.type('60'); await p.locator('.b-hit').first().waitFor(); await p.shot('bot_wirft');
-  await p.locator('.keys').waitFor(); a.equal(await rest(p, 0), '241'); a.match(await p.locator('.toast').textContent(), /Computer/);
+  await p.locator('.keys').waitFor(); a.equal(await rest(p, 0), '241'); a.match(await p.locator('.toast').textContent(), /Robo-Rudi/);
   await p.t('Rückgängig'); a.equal(await rest(p, 0), '301'); a.equal(await rest(p, 1), '301'); a.equal(await p.locator('.keys').count(), 1);
   await p.t('60'); await p.t('Menü'); await p.waitForTimeout(1500); a.equal(await p.locator('.b-hit').count(), 0, 'Pause im Menü'); await p.t('Weiterspielen');
   await p.locator('.b-hit').first().waitFor(); await p.reload(); await p.locator('.keys').waitFor(); a.deepEqual(p.errs, []);
 });
 
+for (const [n, w, h, look] of [['iphone', 390, 844, 'light'], ['klein', 320, 568, 'dark'], ['ipad', 768, 1024, 'dark'], ['laptop', 1366, 768, 'light'], ['quer', 844, 390, 'dark']]) test('Auswahl der Computergegner: ' + n, async () => {
+  const p = await open(w, h, ['Anna'], look); await p.t('Computergegner auswählen'); a.equal(await p.locator('.foe').count(), 19); await p.shot('gegner_' + n);
+  a.ok(await p.evaluate(() => [...document.querySelectorAll('.foe b')].every(e => e.scrollWidth <= e.clientWidth + 1)), 'Name abgeschnitten');
+  await p.locator('.foe', { hasText: 'Hermanski' }).click(); await p.locator('.foe', { hasText: 'Luke Littler' }).click();
+  const y = () => p.locator('.sheet').evaluate(e => e.scrollTop); await p.locator('.foe').last().evaluate(e => e.scrollIntoView({ block: 'center' })); const at = await y(); await p.locator('.foe').last().click(); a.equal(await y(), at, 'Liste springt'); await p.locator('.foe').last().click(); a.equal(await p.locator('.foe.chosen').count(), 2); await p.shot('gegner2_' + n);
+  await p.t('Fertig'); await p.wide(); a.equal(await p.locator('.person.on').count(), 3); await p.shot('gegner3_' + n);
+  await p.locator('.person', { hasText: 'Hermanski' }).click(); a.equal(await p.locator('.person.on').count(), 2);
+  await p.t('Spiel starten'); await p.t('60'); await p.locator('.b-hit').first().waitFor(); await p.shot('gegner4_' + n); await p.locator('.keys').waitFor();
+  await p.reload(); await p.locator('.keys').waitFor(); a.match(await p.locator('.card').nth(1).textContent(), /Luke Littler/); a.deepEqual(p.errs, []);
+});
+
+test('Nur Computergegner: Spiel läuft von selbst, ohne Rückgängig', async () => {
+  const p = await open(390, 844, ['Anna']); await p.locator('.person', { hasText: 'Anna' }).click(); await p.foe('Luke Littler', 'Luke Humphries'); await p.t('Spiel starten');
+  await p.locator('.b-hit').nth(1).waitFor(); a.ok(await p.getByRole('button', { name: 'Rückgängig' }).isDisabled()); a.deepEqual(p.errs, []);
+});
+
 test('Computer beginnt und spielt Cricket; online ist er nicht dabei', async () => {
-  const p = await open(390, 844, ['Anna']); await p.t('Computer'); await p.t('Reihenfolge drehen'); await p.t('Cricket'); await p.shot('bot_iphone'); await p.wide(); await p.t('Spiel starten');
+  const p = await open(390, 844, ['Anna']); await p.foe('Triple-Toni'); await p.t('Reihenfolge drehen'); await p.t('Cricket'); await p.shot('bot_iphone'); await p.wide(); await p.t('Spiel starten');
   a.ok(await p.getByRole('button', { name: 'Rückgängig' }).isDisabled()); await p.locator('.b-hit').first().waitFor(); await p.shot('bot_cricket'); await p.locator('.cpad').waitFor(); a.ok(await p.getByRole('button', { name: 'Rückgängig' }).isDisabled());
   a.deepEqual(p.errs, []);
 });

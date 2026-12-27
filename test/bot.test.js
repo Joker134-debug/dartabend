@@ -21,7 +21,14 @@ test('Bot: jeder Zielpunkt liegt im richtigen Feld', () => {
   a.equal(B.land(...B.point('S25')), 'S25'); a.equal(B.land(...B.point('D25')), 'D25'); a.equal(B.land(0, 171), 'M');
 });
 test('Bot: Stärke nur aus gültiger Kennung', () => {
-  a.equal(B.levelOf('bot-60'), 60); a.equal(B.levelOf('bot-61'), 0); a.equal(B.levelOf('xbot-60'), 0);
+  a.equal(B.levelOf('bot-60'), 60); a.equal(B.levelOf('bot-61'), 0); a.equal(B.levelOf('xbot-60'), 0); a.equal(B.levelOf('bot-littler'), 101.23);
+});
+test('Bot: Aufstellung ist vollständig und bleibt mit alten Spielen lesbar', () => {
+  const all = B.FUN.concat(B.TOP), uniq = k => new Set(all.map(b => b[k])).size;
+  a.equal(B.TOP.length, 10); a.equal(B.FUN[0].name, 'Hermanski'); a.equal(uniq('id'), all.length); a.equal(uniq('name'), all.length);
+  for (const b of all) { a.match(b.id, /^bot-[\w-]{1,30}$/); a.ok(b.name.length <= 20, b.name); a.equal(B.find(b.id), b); }
+  /* Diese Kennungen stecken in gespeicherten Spielen */
+  for (const n of [30, 45, 60, 80]) a.equal(B.levelOf('bot-' + n), n);
 });
 test('Bot: Zielwahl bei X01', () => {
   a.equal(aim(X()), 'T20'); a.equal(aim(X({ start: 40 })), 'D20'); a.equal(aim(X({ start: 32 })), 'D16');
@@ -50,8 +57,8 @@ test('Bot: Cut-Throat holt den Führenden dort ein, wo er noch offen ist', () =>
   a.equal(B.aim(s), 'T19');
 });
 test('Bot: wirft im Schnitt ungefähr den angegebenen Average', () => {
-  for (const level of [30, 45, 60, 80]) {
-    const rnd = random(level);
+  for (const level of [18, 24, 30, 38, 45, 52, 60, 70, 80, 95.04, 98.33, 101.23]) {
+    const rnd = random(level * 100);
     let t = E.emptyStats();
     for (let i = 0; i < 600; i++) t = E.mergeStats(t, match(X(), [level], rnd).players[0].st);
     const avg = E.avg(t.pts, t.darts);

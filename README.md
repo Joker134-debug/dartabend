@@ -3,7 +3,7 @@
 Dart-Zähler für Laptop, iPad (ab iPadOS 15) und iPhone. Eine Web-App ohne Framework. Einzige mitgelieferte Bibliothek ist PeerJS für das Online-Spiel (`src/vendor/`, MIT).
 
 - `src/engine.js` Spielregeln, Checkout-Wege, Statistik. Ohne Oberfläche, läuft auch in Node.
-- `src/bot.js` Computergegner: Zielwahl und Streuung. Die Stärke steckt in der Kennung (`bot-45`), solche Kennungen sind für Menschen gesperrt.
+- `src/bot.js` Computergegner: Zielwahl und Streuung. Die Gegner stehen in `FUN` und `TOP`. Kennungen beginnen mit `bot-`, sind für Menschen gesperrt und dürfen sich nie ändern, weil gespeicherte Spiele daran hängen. Rangliste und Averages in `TOP` ab und zu nachziehen, samt `TOP_DATE`. Echte Namen vor einer bezahlten Fassung entfernen oder erlauben lassen.
 - `src/store.js` Speicherung auf dem Gerät, Export und Import.
 - `src/net.js` Online-Spiel: Raum, Übertragung, Prüfung fremder Nachrichten. Ohne Oberfläche.
 - `src/board.js`, `src/app.js`, `src/style.css` Oberfläche.

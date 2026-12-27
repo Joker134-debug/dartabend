@@ -26,7 +26,7 @@
     settings: '<path d="M4 7h9M19 7h1M4 17h1M11 17h9"/><circle cx="16" cy="7" r="2.6"/><circle cx="8" cy="17" r="2.6"/>',
     undo: '<path d="M8 5 4 9l4 4M4 9h10a6 6 0 0 1 0 12h-3"/>',
     more: '<g fill="currentColor" stroke="none"><circle cx="5" cy="12" r="1.9"/><circle cx="12" cy="12" r="1.9"/><circle cx="19" cy="12" r="1.9"/></g>',
-    plus: '<path d="M12 5v14M5 12h14"/>', minus: '<path d="M5 12h14"/>', back: '<path d="M15 5l-7 7 7 7"/>', next: '<path d="M9 5l7 7-7 7"/>',
+    plus: '<path d="M12 5v14M5 12h14"/>', check: '<path d="M5 12.500l4.500 4.500L19 7.500"/>', minus: '<path d="M5 12h14"/>', back: '<path d="M15 5l-7 7 7 7"/>', next: '<path d="M9 5l7 7-7 7"/>',
     del: '<path d="M9 5h10a2 2 0 0 1 2 2v10a2 2 0 0 1-2 2H9l-6-7zM12 9.5l5 5M17 9.5l-5 5"/>',
     shuffle: '<path d="M3 7h4l9 10h5M3 17h4l3-3.300M13 10.300 16 7h5M18 4l3 3-3 3M18 14l3 3-3 3"/>',
     rotate: '<path d="M20 11a8 8 0 1 0-2 6M20 5v6h-6"/>',
@@ -49,15 +49,18 @@
   function save() { saveFailed = !S.save(db); }
   function isBot(id) { return !!B.levelOf(id); }
   /* Zusammengeführte Spieler führen immer zu dem, für den sie zählen */
-  function byId(id) { return isBot(id) ? { id: id, name: 'Computer' } : S.rootOf(db.players, id); }
+  function byId(id) { return isBot(id) ? B.find(id) : S.rootOf(db.players, id); }
   function visible() { return db.players.filter(function (p) { return !p.hidden && !p.into; }); }
   function nameOf(p) { var x = byId(p.id); return x ? x.name : p.name; }
 
   /* Jeder Spieler hat eine feste Farbe: hell für Flächen, dunkel für den Verlauf */
   var COLORS = [['10,125,255', '0,74,200'], ['255,55,95', '196,12,60'], ['32,166,84', '8,108,52'], ['255,122,20', '196,72,0'],
     ['168,80,240', '110,32,186'], ['14,154,178', '4,96,120'], ['104,98,245', '62,52,200'], ['196,142,0', '136,92,0']];
+  /* Computergegner tragen gedecktere Farben als die Menschen */
+  var BOT_COLORS = [['122,134,92', '72,84,48'], ['150,108,84', '96,62,42'], ['112,116,136', '62,66,84'], ['150,92,116', '98,48,70'], ['84,128,134', '40,78,86'], ['142,122,72', '90,72,30'], ['112,100,152', '66,54,104']];
   function colorOf(id) {
-    if (isBot(id)) return ['112,116,136', '62,66,84'];
+    if (id === 'bot') return ['112,116,136', '62,66,84'];
+    if (isBot(id)) return BOT_COLORS[B.FUN.concat(B.TOP).map(function (b) { return b.id; }).indexOf(id) % BOT_COLORS.length];
     id = S.rootId(db.players, id);
     function at(ps) { return ps.map(function (p) { return p.id; }).indexOf(id); }
     var i = at(db.players.filter(function (p) { return !p.into; })), guests = state ? state.players : ui.lobby ? ui.lobby.players : room && room.players ? room.players() : [];
@@ -68,7 +71,7 @@
     var w = name.split(' ');
     return Array.from(w[0])[0].toUpperCase() + (w[1] ? Array.from(w[w.length - 1])[0].toUpperCase() : '');
   }
-  function avatar(p) { return '<span class="avatar" style="' + tint(p.id) + '" aria-hidden="true">' + (isBot(p.id) ? ic('bot') : esc(initials(nameOf(p)))) + '</span>'; }
+  function avatar(p) { return '<span class="avatar" style="' + tint(p.id) + '" aria-hidden="true">' + (p.id === 'bot' ? ic('bot') : esc(initials(nameOf(p)))) + '</span>'; }
 
   function cfgText(c) {
     var t = c.game === 'x01'
@@ -125,14 +128,12 @@
       btn('inc', k, ic('plus'), '', ' aria-label="' + (k === 'legs' ? 'Legs' : 'Sätze') + ' mehr"' + (v >= 15 ? ' disabled' : '')) + '</div></div>';
   }
   function people(local) {
-    var bot = botPick();
-    return '<div class="people">' + visible().map(function (p) {
+    return '<div class="people">' + visible().concat(local ? db.picked.filter(isBot).map(byId) : []).map(function (p) {
       var i = db.picked.indexOf(p.id);
       return btn('pick', p.id, avatar(p) + (i >= 0 ? '<i>' + (i + 1) + '</i>' : '') + '<span>' + esc(p.name) + '</span>', 'person' + (i >= 0 ? ' on' : ''), ' style="' + tint(p.id) + '" aria-pressed="' + (i >= 0) + '"');
     }).join('') + btn('add', '', '<span class="avatar">' + ic('plus') + '</span><span>Neu</span>', 'person new', ' aria-label="Spieler hinzufügen"') +
-      (local ? btn('bot', '', avatar({ id: bot || 'bot-45', name: 'Computer' }) + (bot ? '<i>' + (db.picked.indexOf(bot) + 1) + '</i>' : '') + '<span>Computer</span>', 'person' + (bot ? ' on' : ''), ' style="' + tint('bot-45') + '" aria-pressed="' + !!bot + '"') : '') + '</div>';
+      (local ? btn('bots', '', avatar({ id: 'bot', name: '' }) + '<span>Computer</span>', 'person new bot', ' aria-label="Computergegner auswählen"') : '') + '</div>';
   }
-  function botPick() { return db.picked.filter(isBot)[0]; }
   function humans() { return db.picked.filter(function (id) { return !isBot(id); }); }
   function home() {
     var c = db.setup, cur = db.current, n = db.picked.length;
@@ -140,7 +141,6 @@
       (N.available() ? btn('view', 'online', ic('globe') + 'Online', 'glass', ' aria-label="Online gegen Freunde"') : '') + '</div>' +
       (cur ? btn('resume', '', '<span class="avatars">' + cur.cfg.players.slice(0, 4).map(avatar).join('') + '</span><span class="txt"><b>Weiterspielen</b><small>' + esc(cur.cfg.players.map(nameOf).join(' gegen ')) + '</small></span>' + ic('next'), 'resume glass') : '') +
       '<h2>Spieler</h2>' + people(true) +
-      (botPick() ? '<div class="list">' + cell('Stärke', seg('level', B.levelOf(botPick()), [[30, 'Leicht'], [45, 'Mittel'], [60, 'Stark'], [80, 'Profi']], 'Stärke des Computers'), 'wideseg') + '</div><p class="foot">Spielt bei 501 ungefähr Average ' + B.levelOf(botPick()) + '.</p>' : '') +
       (n > 1 ? '<div class="chips">' + btn('shuffle', '', ic('shuffle') + 'Auslosen') + btn('rotate', '', ic('rotate') + 'Reihenfolge drehen') + '</div>' : '') +
       '<h2>Spiel</h2><div class="modes">' + [[301, '301'], [501, '501'], [701, '701'], ['cricket', 'Cricket']].map(function (m) {
         var on = String(m[0]) === String(c.game === 'cricket' ? 'cricket' : c.start);
@@ -224,7 +224,7 @@
   function botTurn() { return !!state && !net() && state.winner < 0 && isBot(state.players[state.turn].id); }
   function mayThrow() { return !net() ? !botTurn() : isMine(state.players[state.turn].id) && !ui.sent && (!isGuest() || !!room && room.online); }
   function mayUndo() {
-    if (!db.current.events.length) return false;
+    if (!db.current.events.length || !state.players.some(function (p) { return !isBot(p.id); })) return false;
     if (!net() && !state.legNo && !state.players.some(function (p, i) { return !isBot(p.id) && (p.visits || (i === state.turn && state.visit.darts.length)); })) return false;
     return !net() || (isMine(N.lastBy(db.current)) && !ui.sent && (!isGuest() || !!room && room.online));
   }
@@ -239,7 +239,7 @@
   }
   function waiting() {
     var p = state.players[state.turn], d = state.visit.darts, me = isMine(p.id);
-    if (botTurn()) return slots() + '<div class="boardpad watch">' + window.Board.svg(false, ui.hits) + '</div><p class="hint">Der Computer wirft.</p>';
+    if (botTurn()) return slots() + '<div class="boardpad watch">' + window.Board.svg(false, ui.hits) + '</div><p class="hint">' + esc(nameOf(p)) + ' wirft.</p>';
     return '<div class="wait" style="' + tint(p.id) + '">' + avatar(p) + '<b>' + esc(nameOf(p)) + (me ? ' ist dran' : ' wirft') + '</b><span>' +
       (d.length ? d.map(E.dartLabel).join(', ') : me ? 'Einen Moment …' : 'Die Eingabe kommt vom anderen Gerät.') + '</span></div>';
   }
@@ -564,7 +564,7 @@
   function balance(a, b) {
     var all = Object.create(null);
     [a, b].forEach(function (l) { Object.keys(l).forEach(function (k) {
-      var key = isBot(k) ? 'bot' : k, d = all[key] = all[key] || { p: l[k].p, w: 0, l: 0 };
+      var d = all[k] = all[k] || { p: l[k].p, w: 0, l: 0 };
       d.w += l[k].w; d.l += l[k].l;
     }); });
     var rows = Object.keys(all).map(function (k) { return all[k]; }).sort(function (x, y) { return y.w + y.l - x.w - x.l; });
@@ -611,7 +611,7 @@
     var m = ui.modal;
     if (!m) return '';
     var fresh = !m.seen; m.seen = true;
-    return '<div class="veil' + (fresh ? ' fresh' : '') + '"><div class="sheet glass" role="dialog" aria-modal="true" aria-label="' + esc(m.title) + '"><h2>' + esc(m.title) + '</h2>' + (m.text ? '<p>' + esc(m.text) + '</p>' : '') + (m.html || '') +
+    return '<div class="veil' + (fresh ? ' fresh' : '') + '"><div class="sheet glass ' + (m.cls || '') + '" role="dialog" aria-modal="true" aria-label="' + esc(m.title) + '"><h2>' + esc(m.title) + '</h2>' + (m.text ? '<p>' + esc(m.text) + '</p>' : '') + (m.html || '') +
       '<div class="' + (m.row ? 'choices' : 'stack') + '">' + m.buttons.map(function (b, i) { return btn('m', i, esc(b[0]), b[2] || ''); }).join('') + '</div></div></div>';
   }
   function ask(title, buttons, more) { ui.modal = Object.assign({ title: title, buttons: buttons }, more); }
@@ -620,6 +620,21 @@
     ask('Wer spielt mit?', [['Fertig', function () {}]], { text: ui.added || (full ? 'Es können höchstens 8 gleichzeitig spielen.' : ''), focus: '#newname',
       html: '<form class="field"><input id="newname" name="n" maxlength="20" autocomplete="off" autocapitalize="words" placeholder="Name" aria-label="Name"><button class="primary">Hinzufügen</button></form>' });
     ui.added = '';
+  }
+
+  /* Auswahl der Computergegner. Bleibt nach dem Antippen offen, damit man mehrere nehmen kann. */
+  function botSheet(again) {
+    function rows(l, top) {
+      return '<div class="list">' + l.map(function (b, i) {
+        var on = db.picked.indexOf(b.id) >= 0;
+        return btn('foe', b.id, avatar(b) + '<span class="txt pad-l"><b>' + esc(b.name) + '</b><small>' + (top ? 'Platz ' + (i + 1) + ' der Welt' : esc(b.text)) + '</small></span><b class="score">' + dec(b.avg, 0) + '</b><i class="tick">' + (on ? ic('check') : '') + '</i>',
+          'cell foe' + (on ? ' chosen' : ''), ' style="' + tint(b.id) + '" aria-pressed="' + on + '"');
+      }).join('') + '</div>';
+    }
+    ask('Computergegner', [['Fertig', function () {}, 'primary']], { cls: 'bots', seen: again,
+      text: db.picked.length >= 8 ? 'Es können höchstens 8 gleichzeitig spielen.' : 'Die Zahl ist der ungefähre Average bei 501 mit Double Out.',
+      html: '<h3>Für die Kneipe</h3>' + rows(B.FUN) + '<h3>Top 10 der Welt</h3>' + rows(B.TOP, true) +
+        '<p class="foot">PDC-Rangliste vom ' + B.TOP_DATE + ', Averages der letzten zwölf Monate laut Darts Orakel. Computer mit der Stärke dieser Spieler. Sie haben mit dieser App nichts zu tun.</p>' });
   }
 
   /* Restpunkte so groß wie möglich: man liest sie aus gut zwei Metern Entfernung */
@@ -689,9 +704,11 @@
     var f = document.activeElement, key = f && f.dataset && f.dataset.a ? '[data-a="' + f.dataset.a + '"][data-v="' + f.dataset.v + '"]' : null;
     if (ui.view !== 'game') checkNew();
     theme(); ambient();
+    var sheet = el.querySelector('.sheet.bots'), down = sheet ? sheet.scrollTop : 0;
     var y = ui.view === 'game' ? 0 : (el.querySelector('.people') || {}).scrollLeft;
     el.innerHTML = (ui.view === 'game' && state ? game() : ui.view === 'stats' ? stats() : ui.view === 'settings' ? settings() : ui.view === 'online' ? online() : ui.view === 'tour' && db.tour ? tour() : home()) + modal();
     if (y && el.querySelector('.people')) el.querySelector('.people').scrollLeft = y;
+    if (down && (sheet = el.querySelector('.sheet.bots'))) sheet.scrollTop = down;
     fit(); motion(); botNext();
     ui.fx = null;
     if (ui.roll) { countDown(ui.roll[0], ui.roll[1], ui.roll[2]); ui.roll = null; }
@@ -722,7 +739,7 @@
       ui.hits = ui.hits.slice(0, state.visit.darts.length).concat({ x: d.x, y: d.y });
       if (first) ui.hits = ui.hits.slice(-1);
       commit(d.code);
-      if (state.last && !ui.toast && state.winner < 0 && state.cfg.game === 'x01') toast('Computer wirft ' + state.last.pts, p);
+      if (state.last && !ui.toast && state.winner < 0 && state.cfg.game === 'x01') toast(nameOf(p) + ' wirft ' + state.last.pts, p);
       render();
     }, Math.max(0, splashEnd - Date.now()) + (first ? 1100 : 750));
   }
@@ -895,12 +912,12 @@
     },
     add: addSheet,
     install: function () { var e = installer; installer = null; if (e) e.prompt(); },
-    bot: function () {
-      var b = botPick();
-      if (b) db.picked.splice(db.picked.indexOf(b), 1); else if (db.picked.length < 8) db.picked.push('bot-' + (db.setup.bot || 45));
-      save();
+    bots: function () { botSheet(); },
+    foe: function (id) {
+      var i = db.picked.indexOf(id);
+      if (i >= 0) db.picked.splice(i, 1); else if (db.picked.length < 8) db.picked.push(id);
+      save(); botSheet(true);
     },
-    level: function (v) { db.picked[db.picked.indexOf(botPick())] = 'bot-' + v; db.setup.bot = +v; save(); },
     tour: function () {
       if (db.tour) return act.view('tour');
       var ids = humans();
