@@ -279,7 +279,7 @@
     var i = drill.turn, p = drill.players[i], was = P.goal(drill, i), pts = p.pts;
     db.practice.current.events.push(ev); drill = P.replay(drill.cfg, db.practice.current.events); ui.toast = null;
     if (navigator.vibrate) navigator.vibrate(ev === 'H' ? 30 : 8);
-    if (drill.over) { ui.fx = 'win'; say([Sound.line('done')]); }
+    if (drill.over) { ui.fx = 'win'; say([Sound.line(db.settings.quips ? 'done' : 'xdone')]); }
     else {
       var got = drill.players[i].pts - pts;
       if (got) toast('+' + drillValue('target', got) + ' für ' + nameOf(p), p);
@@ -302,7 +302,7 @@
   }
   function settings() {
     return '<main class="page narrow"><h1>Einstellungen</h1><h2>Darstellung</h2>' + seg('theme', db.settings.theme, [['auto', 'Automatisch'], ['light', 'Hell'], ['dark', 'Dunkel']], 'Darstellung') +
-      '<h2>Im Spiel</h2><div class="list">' + sw('voice', 'Punkte ansagen') + sw('quips', 'Sprüche bei Doppeln') + sw('askDoubles', 'Nach Pfeilen auf Doppel fragen') + '</div><p class="foot">Die Frage nach den Doppelpfeilen kommt nur bei Eingabe als Summe und macht die Doppelquote genau.</p>' +
+      '<h2>Im Spiel</h2><div class="list">' + sw('voice', 'Punkte ansagen') + sw('quips', 'Sprüche') + sw('askDoubles', 'Nach Pfeilen auf Doppel fragen') + '</div><p class="foot">Die Frage nach den Doppelpfeilen kommt nur bei Eingabe als Summe und macht die Doppelquote genau.</p>' +
       '<p class="foot">Die Stimme ist computererzeugt und kein echter Mensch. Bleibt sie auf iPhone oder iPad stumm: Stummschalter lösen und lauter stellen.</p>' +
       (navigator.wakeLock ? '' : '<p class="foot">Dieses Gerät kann den Bildschirm nicht von selbst anlassen. Stell dafür in den Geräte-Einstellungen unter „Anzeige &amp; Helligkeit“ die automatische Sperre auf „Nie“.</p>') +
       R.section() + '<h2>Daten</h2><div class="list">' + btn('export', '', '<span>Daten kopieren</span>' + ic('next'), 'cell') + btn('import', '', '<span>Daten einfügen</span>' + ic('next'), 'cell') + '</div>' +
@@ -980,12 +980,35 @@
   ['pointerup', 'touchend', 'click'].forEach(function (e) {
     document.addEventListener(e, function () { if (db.settings.voice) Sound.unlock(); }, true);
   });
+  /* Spruch zu einer Spielsituation, als Ton und als Einblendung. Ohne Sprüche die schlichte Ansage, falls es eine gibt. */
+  function joke(kind, p, always) {
+    if (!kind) return null;
+    if (!db.settings.quips) return window.Voice.LINES['x' + kind] ? Sound.line('x' + kind) : null;
+    if (!always && Math.random() > (kind in window.Voice.ODDS ? window.Voice.ODDS[kind] : 1)) return null;
+    var j = Sound.joke(kind);
+    if (p) toast(j.text, p);
+    return j.key;
+  }
+  /* Lange nichts passiert? Zweimal pro Zug nachfragen, dann Ruhe geben. */
+  var idleTimer = 0;
+  function idle(n) {
+    clearTimeout(idleTimer);
+    if (n > 2) return;
+    idleTimer = setTimeout(function () {
+      if (ui.view !== 'game' || !state || state.winner >= 0 || botTurn() || document.hidden) return;
+      if (db.settings.quips && !ui.modal && !ui.num) { say([joke('idle', state.players[state.turn])]); render(); }
+      idle(n + 1);
+    }, n > 1 ? 180000 : 90000);
+  }
   /* Spruch, wenn ein Mensch auf einem Doppel steht. Pro Spieler, Leg und Rest nur einmal. */
+  function quipKey(p) { return [db.current.id, state.legNo, p.id, p.score].join(); }
+  function fresh(p) {
+    return db.settings.quips && state.cfg.game === 'x01' && state.cfg.out !== 'single' && p.open && !isBot(p.id) && !ui.quips[quipKey(p)] ? window.Voice.doubleFor(p.score) : 0;
+  }
   function quip(p) {
-    var d = state.cfg.out !== 'single' && p.open && !isBot(p.id) ? window.Voice.doubleFor(p.score) : 0;
-    var k = [db.current.id, state.legNo, p.id, p.score].join();
-    if (!db.settings.quips || !d || ui.quips[k]) return null;
-    ui.quips[k] = true;
+    var d = fresh(p);
+    if (!d) return null;
+    ui.quips[quipKey(p)] = true;
     var q = Sound.quip(d);
     if (!ui.toast) toast(q.text, p);
     return q.key;
@@ -1004,28 +1027,32 @@
   function takeBack() {
     /* Pfeile des Computers gehen mit zurück, bis wieder ein Mensch dran ist */
     do { db.current.events.pop(); state = E.replay(db.current.cfg, db.current.events); } while (botTurn() && db.current.events.length);
-    clearSplash(); Sound.stop(); ui.hits.pop(); ui.msg = ''; ui.toast = null; closeAsk(); save();
+    clearSplash(); Sound.stop(); ui.hits.pop(); ui.msg = ''; ui.toast = null; closeAsk(); save(); idle(1);
+    say([joke('undo')]);
   }
   function commit(ev) {
-    clearSplash();
-    var next, who = state.turn, before = state.players[who].score, wasLeg = state.legNo;
+    clearSplash(); idle(1);
+    var next, was = state, who = state.turn, before = state.players[who].score, wasLeg = state.legNo;
     try { next = E.replay(db.current.cfg, db.current.events.concat(ev)); } catch (e) { ui.msg = e.message; return false; }
     db.current.events.push(ev); state = next; ui.fx = null;
     if (state.cfg.game === 'x01' && state.legNo === wasLeg) ui.roll = [who, before, state.players[who].score]; ui.num = ''; ui.msg = ''; ui.mult = 'S'; ui.toast = null;
-    var l = state.last, hero = state.players[who], says = [], up = state.players[state.turn];
+    var l = state.last, hero = state.players[who], says = [], up = state.players[state.turn], x01 = state.cfg.game === 'x01';
     if (navigator.vibrate) navigator.vibrate(8);
     if (l) {
       ui.hits = [];
-      who = nameOf(state.players[l.player]);
-      var x01 = state.cfg.game === 'x01';
-      if (l.match) { ui.fx = 'win'; say([Sound.name(who), Sound.line('match')]); }
+      var by = state.players[l.player], kind = window.Voice.react(was, state, B.levelOf);
+      who = nameOf(by);
+      if (l.match) { ui.fx = 'win'; says = [Sound.name(who), joke(kind) || Sound.line('xmatch')]; }
       else if (l.leg) {
-        toast((l.set && state.cfg.sets > 1 ? 'Satz' : 'Leg') + ' für ' + who + ' mit ' + l.darts + ' Pfeilen' + (x01 ? ', Finish ' + l.from : ''), state.players[l.player]);
-        say([Sound.name(who), Sound.line('leg')]);
-      } else if (l.bust) { toast(who + ' hat überworfen', state.players[l.player]); says = [Sound.line('bust')]; }
-      else if (x01) {
-        if (l.pts === 180) { splash('<b>180</b>', state.players[l.player].id, 1600); toast('180 für ' + who, state.players[l.player]); }
-        says = [Sound.points(l.pts)];
+        says = [Sound.name(who), joke(kind) || Sound.line('xleg')];
+        toast((l.set && state.cfg.sets > 1 ? 'Satz' : 'Leg') + ' für ' + who + ' mit ' + l.darts + ' Pfeilen' + (x01 ? ', Finish ' + l.from : ''), by);
+      } else {
+        if (l.pts === 180 && x01) splash('<b>180</b>', by.id, 1600);
+        /* Steht der Nächste auf einem Doppel oder dieser im Madhouse, gehört dem die Bühne */
+        var stage = before !== 2 && madhouse(by) || up && fresh(up);
+        says = [l.bust || !x01 ? null : 'p' + l.pts, stage && !l.bust && l.pts !== 180 ? null : joke(kind, by)];
+        if (!ui.toast && l.bust) toast(who + ' hat überworfen', by);
+        if (!ui.toast && x01 && l.pts === 180) toast('180 für ' + who, by);
       }
     }
     if (before !== 2 && state.legNo === wasLeg && madhouse(hero)) {
@@ -1033,7 +1060,7 @@
       says.push(Sound.line('welcome'));
     }
     /* Wer jetzt wirft und auf einem Finish steht, hört seinen Rest oder den Spruch zum Doppel */
-    if (state.cfg.game === 'x01' && state.legNo === wasLeg && state.winner < 0) {
+    if (x01 && state.legNo === wasLeg && state.winner < 0) {
       var line = l || !madhouse(up) ? quip(up) : null;
       if (l && !isBot(up.id) && up.open && E.checkout(up.score, 3, state.cfg.out)) says.push(Sound.name(nameOf(up)), line || 'n' + up.score);
       else if (line) says.push(line);
@@ -1069,7 +1096,8 @@
     db.current = { id: S.uid(), at: Date.now(), cfg: cfg, events: [] };
     if (info) db.current.net = info;
     state = E.replay(cfg, []);
-    ui.view = 'game'; ui.num = ''; ui.msg = ''; ui.toast = null; ui.hits = []; save(); wake();
+    ui.view = 'game'; ui.num = ''; ui.msg = ''; ui.toast = null; ui.hits = []; save(); wake(); idle(1);
+    say([joke(cfg.players.some(function (p) { return p.id === 'bot-18'; }) ? 'startherm' : 'start')]);
   }
   /* Schreibt ein fertiges Spiel in die Statistik. Online-Mitspieler werden über ihre
      Kennung zugeordnet und sonst neu angelegt. Bei ähnlichen Namen fragt die App danach, wer es ist. */
