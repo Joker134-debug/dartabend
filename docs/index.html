@@ -4,7 +4,7 @@
 <meta name="claude:search" content="Dart-Zähler für mehrere Spieler an einem Gerät: 301, 501, 701 und Cricket mit Legs und Sätzen, Average, Doppelquote, Checkout-Vorschlägen und Statistik. Eingabe als Summe, über Tasten oder direkt auf der gezeichneten Dartscheibe. Darts scoreboard, scorer, counter.">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover,interactive-widget=resizes-content">
 <meta name="color-scheme" content="light dark">
-<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'sha256-V6DhvgpnuqeRPk+J63lK2gTDf3GE+bx/myJAVFpSfNg=' 'sha256-aqlsy+Yfg4fDBmuV4O9Hn9x5qeJcx4rRNjM0TFFZrCc=' 'sha256-8xaF+CqoKI8oEP36LYa9jaJybwxqEZh8YOJllnTHMfs=' 'sha256-lmww0L59IRlK0HEGZVxPn4yeOEuydoPwkCEv58o13bI=' 'sha256-ravkT6pjX4OYyN6ZBz9Odm7juH989hkQIl2Voz+souU=' 'sha256-aTGyGW/LkjBo9kl6q0LVvk9FNkGTFNwQnlWCjBWD9AE=' 'sha256-TR+phoCWgsXmqNg0SK2kaNEa4DLmqtG32ZohvoN6GIk=' 'sha256-Q34P5a/ifKN5+RTRA2Vkw6u9If/TlqQ2gpCvqoYlW4o=' 'sha256-//RxLkNWQ8cCTAfgjP3zi109Eiy5ppEXWoTBIof1fpE=' 'sha256-h6q3T3La5D6NXYuFrZMxNKBBAciyPEew/c0bTJEOyag='; style-src 'unsafe-inline'; img-src 'self' data:; font-src data:; connect-src 'self' https://0.peerjs.com wss://0.peerjs.com; manifest-src 'self'; worker-src 'self'; base-uri 'none'; form-action 'none'"><meta name="referrer" content="no-referrer">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'sha256-V6DhvgpnuqeRPk+J63lK2gTDf3GE+bx/myJAVFpSfNg=' 'sha256-aqlsy+Yfg4fDBmuV4O9Hn9x5qeJcx4rRNjM0TFFZrCc=' 'sha256-8xaF+CqoKI8oEP36LYa9jaJybwxqEZh8YOJllnTHMfs=' 'sha256-lmww0L59IRlK0HEGZVxPn4yeOEuydoPwkCEv58o13bI=' 'sha256-ravkT6pjX4OYyN6ZBz9Odm7juH989hkQIl2Voz+souU=' 'sha256-aTGyGW/LkjBo9kl6q0LVvk9FNkGTFNwQnlWCjBWD9AE=' 'sha256-TR+phoCWgsXmqNg0SK2kaNEa4DLmqtG32ZohvoN6GIk=' 'sha256-h1XZEJpmfEl2v6KVcxAi7lGyiX4cSqXrioLuASmJvZM=' 'sha256-//RxLkNWQ8cCTAfgjP3zi109Eiy5ppEXWoTBIof1fpE=' 'sha256-h6q3T3La5D6NXYuFrZMxNKBBAciyPEew/c0bTJEOyag='; style-src 'unsafe-inline'; img-src 'self' data:; font-src data:; connect-src 'self' https://0.peerjs.com wss://0.peerjs.com https://runde.dartabend-runde.workers.dev; manifest-src 'self'; worker-src 'self'; base-uri 'none'; form-action 'none'"><meta name="referrer" content="no-referrer">
 <link rel="manifest" href="manifest.webmanifest"><link rel="icon" href="icon-192.png"><link rel="apple-touch-icon" href="icon-180.png">
 <meta name="apple-mobile-web-app-capable" content="yes"><meta name="apple-mobile-web-app-title" content="Dartabend"><meta name="theme-color" media="(prefers-color-scheme: light)" content="#eef0f6"><meta name="theme-color" media="(prefers-color-scheme: dark)" content="#0b0b10"><meta name="apple-mobile-web-app-status-bar-style" content="default">
 <style>
@@ -1632,7 +1632,7 @@ textarea{width:100%;height:170px;border:0;border-radius:20px;background:var(--fi
 })(typeof self !== 'undefined' ? self : this);
 </script>
 <script>
-self.DART_API="";
+self.DART_API="https://runde.dartabend-runde.workers.dev";
 /* Profil in der Runde und Abgleich mit dem Server (server/worker.js). Ohne Oberfläche.
    Zugang und Stand liegen getrennt von den Spielen unter "dart.konto" und nie in einer Sicherung.
 

@@ -9,7 +9,7 @@ const css = [font('Inter', 'inter.woff2', '100 900'), read('src/style.css')].joi
    SERVER ist der Vermittler für das Online-Spiel (Vorgabe von PeerJS), siehe src/net.js. */
 const SERVER = ['https://0.peerjs.com', 'wss://0.peerjs.com'];
 /* Adresse des Servers der Runde (server/README.md). Leer heißt: App ohne Login. DART_API überschreibt sie für Tests. */
-const API = process.env.DART_API === undefined ? '' : process.env.DART_API;
+const API = process.env.DART_API === undefined ? 'https://runde.dartabend-runde.workers.dev' : process.env.DART_API;
 if (API) SERVER.push(new URL(API).origin);
 const csp = web => {
   const hashes = [...js.matchAll(/<script>([\s\S]*?)<\/script>/g)].map(m => `'sha256-${crypto.createHash('sha256').update(m[1]).digest('base64')}'`);

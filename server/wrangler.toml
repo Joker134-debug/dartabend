@@ -1,12 +1,12 @@
-name = "dartabend"
+name = "runde"
 main = "worker.js"
 compatibility_date = "2026-12-01"
 
 [vars]
 MAX_MEMBERS = "30"
 
-# database_id beim Einrichten eintragen. SETUP_CODE (mindestens 12 Zeichen) wird als Secret gesetzt, nie hier.
+# Speicherort der Datenbank ist die EU (jurisdiction eu). SETUP_CODE (mindestens 12 Zeichen) wird als Secret gesetzt, nie hier.
 [[d1_databases]]
 binding = "DB"
 database_name = "dartabend"
-database_id = "HIER_EINTRAGEN"
+database_id = "d4cf0c8b-328e-47b4-b0e5-d3d5e1f66b40"
