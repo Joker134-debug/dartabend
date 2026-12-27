@@ -146,3 +146,24 @@ test('Einfache Fassung für ältere iPads, Einstellungen, Spielerseite', async (
   await p.fill('#rename', 'Anni'); await p.t('Umbenennen'); await p.t('Zurück'); a.match(await p.locator('.rank').textContent(), /Anni/);
   a.deepEqual(p.errs, []);
 });
+
+test('Doppelte Spieler: nachfragen, zusammenführen, trennen', async () => {
+  const p = await open(sizes.iphone);
+  await players(p, ['Florian', 'Ben']); await p.t('Spieler hinzufügen'); await p.fill('#newname', 'Flo'); await p.t('Hinzufügen');
+  await p.getByText('Flo klingt wie Florian').waitFor(); await p.shot('doppelt_frage'); await p.t('Ja, dieselbe Person');
+  await p.fill('#newname', 'flo'); await p.t('Hinzufügen'); await p.getByText('Florian ist dabei.').waitFor();
+  await p.fill('#newname', 'Flori'); await p.t('Hinzufügen'); await p.t('Nein, jemand anderes'); await p.t('Fertig');
+  a.equal(await p.locator('.person').count(), 5, 'Florian, Ben, Flori, Neu, Computer');
+  await p.locator('.person', { hasText: 'Flori' }).first().click(); await p.t('Spiel starten'); await p.t('Tasten');
+  a.equal(await p.locator('.card').count(), 2);
+  for (let l = 0; l < 2; l++) { for (let i = 0; i < 99 && !(await p.getByText('Sieg für').count()); i++) { const on = await p.locator('.card.on h2').textContent(); if (on === 'Ben') { for (let k = 0; k < 3; k++) await p.t('Daneben'); } else { const left = +(await p.locator('.card.on .left').textContent()); if (left === 501 || left === 321) for (let k = 0; k < 3; k++) { await p.t('Triple'); await p.t('T20'); } else { for (const [m, n] of [['Triple', 'T20'], ['Triple', 'T19'], ['Double', 'D12']]) { await p.t(m); await p.t(n); } break; } } } }
+  await p.getByText('Sieg für').waitFor(); const won = await p.locator('.winner h1').textContent(); await p.t('Fertig');
+  await p.t('Statistik'); a.equal(await p.locator('.rank .cell').count(), 3);
+  await p.locator('.rank .cell', { hasText: won }).first().click(); await p.t('Ist dieselbe Person wie …');
+  a.equal(await p.locator('.pick button').count(), 1, 'Ben hat gegen ihn gespielt'); await p.shot('doppelt_wahl');
+  await p.locator('.pick button').click(); a.match(await p.locator('.profile').textContent(), /1 von 1 Spiel/); await p.shot('doppelt_profil'); await p.fits('Profil');
+  await p.t('Zurück'); a.equal(await p.locator('.rank .cell').count(), 2);
+  await p.reload(); await p.t('Statistik'); await p.locator('.rank .cell', { hasText: '1 von 1' }).first().click();
+  await p.getByRole('button', { name: won + ' trennen' }).click(); await p.t('Zurück'); a.equal(await p.locator('.rank .cell').count(), 3);
+  a.deepEqual(p.errs, []);
+});

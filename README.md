@@ -35,3 +35,7 @@ Bauen: `node tools/build.js` (nur Node nötig). Testen: `npm i`, `npm test`, `CH
 - `tools/build.js` setzt eine Content-Security-Policy mit Prüfsummen. Keine `onclick`-Attribute, keine fremden Skripte. Server-Adressen für Online in `SERVER` eintragen.
 - Der Service Worker speichert nur die Dateien aus `FILES`.
 - Keine Schlüssel oder Passwörter ins Repository, es ist öffentlich.
+
+## Doppelte Spieler
+- Zusammenführen ändert keine Spiele. Der Doppelgänger bekommt `into` mit der Kennung des Spielers, für den er zählt. Überall über `Store.rootId` oder `byId` auflösen, nie Kennungen direkt vergleichen.
+- Wer im selben Spiel oder Turnier steht, lässt sich nicht zusammenführen. Kennungen `bot-…` sind nie Menschen.
