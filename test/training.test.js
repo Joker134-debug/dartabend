@@ -48,7 +48,7 @@ test('Around the Clock allein: Bestwert, Rückgängig, Neustart mittendrin, kein
   await p.t('Letzte Eingabe zurücknehmen'); await p.hits(1);
   await p.t('Nochmal'); await p.hits(21); await p.getByText('Neuer Bestwert').waitFor(); a.match(await p.locator('.bests').textContent(), /21 Pfeile, bisher 23/); await p.shot('pr_bestwert');
   await p.t('Fertig'); a.match(await p.getByText('2 Trainings').locator('..').locator('..').textContent(), /21 Pfeile/); await p.shot('pr_liste');
-  await p.t('Statistik'); a.match(await p.locator('.rank').textContent(), /0 von 0 Spielen/); a.deepEqual(p.errs, []);
+  await p.t('Statistik'); a.match(await p.locator('.rank').textContent(), /0 von 0 gewonnen/); a.deepEqual(p.errs, []);
 });
 
 test('Hit the Target zu zweit: gleiche Ziele, Punkte, Sieger, neue Ziele beim nächsten Mal', async () => {

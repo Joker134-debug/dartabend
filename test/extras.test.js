@@ -35,7 +35,7 @@ for (const [n, w, h] of [['laptop', 1366, 768], ['iphone', 390, 844], ['quer', 8
 
 test('Madhouse mit einzelnem Pfeil, aber nicht bei Single Out', async () => {
   for (const out of ['Double', 'Single']) {
-    const p = await open(1366, 768, ['Anna']); await p.one(); await p.t('301'); await p.locator(`[data-a=out][data-v=${out.toLowerCase()}]`).click(); await p.t('Spiel starten');
+    const p = await open(1366, 768, ['Anna']); await p.one(); await p.t('301'); await p.locator('[data-a=rules]').click(); await p.locator(`[data-a=out][data-v=${out.toLowerCase()}]`).click(); await p.t('Spiel starten');
     await p.sum(180); await p.sum(100); await p.t('Tasten'); await p.t('19');
     a.equal(await p.locator('.welcome').count(), out === 'Double' ? 1 : 0, out); a.deepEqual(p.errs, []);
   }

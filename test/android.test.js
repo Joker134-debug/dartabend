@@ -77,7 +77,7 @@ test('Bei hängendem Netz startet die gespeicherte Fassung', async () => {
   const p = await open([360, 800], 'http://localhost:' + srv.address().port + '/');
   await p.evaluate(() => navigator.serviceWorker.register('sw.js').then(() => navigator.serviceWorker.ready)); await p.waitForFunction(() => navigator.serviceWorker.controller);
   stuck = true; const t = Date.now();
-  await p.reload({ timeout: 9000 }); await p.getByText('Neues Spiel').waitFor();
+  await p.reload({ timeout: 9000 }); await p.getByText('Willkommen beim Dartabend').waitFor();
   a.ok(Date.now() - t < 7000, 'zu langsam: ' + (Date.now() - t)); a.deepEqual(p.errs, []);
   await p.context().close(); srv.closeAllConnections(); srv.close();
 });

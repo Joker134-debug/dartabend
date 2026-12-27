@@ -28,6 +28,12 @@ Bauen: `node tools/build.js` (nur Node nötig). Testen: `npm i`, `npm test`, `CH
 - Bildschirmfüllende Einblendungen (180, Madhouse bei 2 Rest) laufen über `splash()` neben `#app`, damit sie das Neuzeichnen überstehen.
 - Spiele gegen den Computer zählen für Average und Bestwerte, nicht für die Siege in der Rangliste.
 
+## Dartabend und Bilder
+- `src/evening.js` rechnet das Abendfazit aus (`games`, `summary`) und zeichnet die Bilder zum Teilen (`draw`). Ein Abend geht bis 6 Uhr morgens. Es zählen nur Spiele zwischen Menschen.
+- Vorn liegt, wer die meisten Siege hat, bei gleich vielen der mit weniger Spielen. Danach ist es ein Gleichstand.
+- Teilen geht über das Teilen-Menü des Geräts. Kann es keine Bilder, zeigt die App das Bild zum Speichern.
+- Auf der Startseite steht nur, was man oft ändert. Alles andere klappt unter „Regeln“ auf.
+
 ## Practice
 - `db.practice` hält Auswahl, laufendes Training (`current`) und Ergebnisse (`log`, höchstens 1.000). Dartbots stehen in `db.practice.bots`, nie in `db.picked`.
 - Ein Training ist wie ein Spiel Regeln plus Ereignisliste (`H` Treffer, `M` daneben). Bestwerte gelten nur unter gleichen Regeln, siehe `key()`.

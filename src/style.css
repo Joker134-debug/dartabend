@@ -425,3 +425,22 @@ textarea{width:100%;height:170px;border:0;border-radius:20px;background:var(--fi
 /* Drei Stellpfeile auf dem Handy: kurzer Pfeil statt Wort, auf ganz schmalen Geräten nur die Felder */
 @media(max-width:600px){.way small{margin:0 3px}.way .set{flex:none;padding-left:7px;padding-right:7px;font-size:14px}.way .tight{margin:0 0 0 2px;font-size:13px}.way .tight span{display:none}.way .tight:before{content:"→"}}
 @media(max-width:374px){.way .tight{display:none}}
+
+/* ---------- Startseite, Dartabend und Teilen ---------- */
+.fold small{margin-left:auto}.fold .ic{transition:transform .2s}.fold.open .ic{transform:rotate(180deg)}
+.lead{font-size:19px;color:var(--soft);margin-top:14px}
+.small-board{width:min(76vw,44vh);height:min(76vw,44vh);margin:26px auto}
+.first{margin:24px 0}
+.ranges{margin-top:18px}
+.night{margin-top:18px}
+.mid-chips{justify-content:center;margin-top:14px}
+.leg>small:first-child{width:26px;flex:none}
+.shot{display:block;max-width:100%;max-height:52vh;margin:14px auto 0;border-radius:20px}
+.save{display:flex;align-items:center;justify-content:center;min-height:52px;margin-top:14px;border-radius:26px;font-weight:600;color:#fff;text-decoration:none;background:linear-gradient(rgb(var(--ta)),rgb(var(--tb)))}
+@media(min-width:960px){.small-board{display:none}.home .person{width:16.6%}}
+/* Auf hohen Handys ist unter dem Rest Platz für die letzten Aufnahmen */
+@media(max-width:600px) and (min-height:780px){
+  .roomy .n1 .mid,.roomy .n2 .mid{flex-direction:column}
+  .roomy .n1 .trend,.roomy .n2 .trend{display:flex;flex:none;height:8vh;align-items:flex-end;margin-bottom:6px}
+  .roomy .trend span{margin:0 4px 0 0}.roomy .trend span:nth-last-child(n+5){display:none}.roomy .trend b{font-size:13px}.roomy .trend i{border-radius:7px}
+}

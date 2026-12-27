@@ -115,7 +115,7 @@ test('Web-Fassung läuft ohne Netz weiter', async () => {
   await p.evaluate(() => navigator.serviceWorker.register('sw.js').then(() => navigator.serviceWorker.ready));
   await p.waitForFunction(() => navigator.serviceWorker.controller);
   srv.closeAllConnections(); await new Promise(r => srv.close(r));
-  await p.reload(); await p.getByText('Neues Spiel').waitFor(); a.deepEqual(p.errs, []);
+  await p.reload(); await p.getByText('Willkommen beim Dartabend').waitFor(); a.deepEqual(p.errs, []);
 });
 
 test('Mit Animationen: Rest zählt herunter, Treffer erscheinen, 180 und Sieg', async () => {

@@ -1,9 +1,9 @@
 /* Oberfläche. Zeichnet bei jeder Aktion den aktuellen Bildschirm neu. */
 (function () {
   'use strict';
-  var E = window.Engine, S = window.Store, N = window.Net, A = window.Account, R = window.Round, B = window.Bot, P = window.Practice, root = document.documentElement, el = document.getElementById('app'), bg = document.getElementById('bg');
+  var E = window.Engine, S = window.Store, N = window.Net, A = window.Account, R = window.Round, B = window.Bot, P = window.Practice, V = window.Evening, root = document.documentElement, el = document.getElementById('app'), bg = document.getElementById('bg');
   var db = S.load(), saveFailed = false;
-  var ui = { view: 'home', num: '', mult: 'S', msg: '', modal: null, detail: null, player: null, toast: null, hits: [], fx: null };
+  var ui = { view: 'home', num: '', mult: 'S', msg: '', modal: null, detail: null, player: null, range: 'all', rules: false, toast: null, hits: [], fx: null };
   var state = null, drill = null, room = null, toastTimer = 0, lock = null, roll = 0;
   var calm = window.matchMedia ? window.matchMedia('(prefers-reduced-motion: reduce)') : { matches: true };
 
@@ -34,6 +34,7 @@
     rotate: '<path d="M20 11a8 8 0 1 0-2 6M20 5v6h-6"/>',
     bot: '<rect x="4.500" y="8" width="15" height="11" rx="3.500"/><path d="M12 8V4.500M9 13v1.500M15 13v1.500"/>',
     globe: '<circle cx="12" cy="12" r="9"/><path d="M3 12h18M12 3c3 3 3.500 6 3.500 9S15 18 12 21c-3-3-3.500-6-3.500-9S9 6 12 3"/>',
+    share: '<path d="M12 15V3.500M7.500 7.500 12 3l4.500 4.500M6 11.500H5V21h14v-9.500h-1"/>', down: '<path d="M5 9l7 7 7-7"/>',
     trophy: '<path d="M7 4h10v6a5 5 0 0 1-10 0zM7 6H3.500c0 3 1.500 5 4 5M17 6h3.500c0 3-1.500 5-4 5M12 15v4M8 20h8"/>'
   };
   function ic(n) { return '<svg class="ic" viewBox="0 0 24 24" aria-hidden="true">' + ICONS[n] + '</svg>'; }
@@ -120,8 +121,9 @@
 
   /* ---------- Startseite ---------- */
   function tabs() {
+    var at = { online: 'home', tour: 'home', round: 'settings', privacy: 'settings' }[ui.view] || ui.view;
     return '<nav class="tabs glass">' + [['home', 'play', 'Spielen'], ['practice', 'aim', 'Practice'], ['stats', 'stats', 'Statistik'], ['settings', 'settings', 'Einstellungen']].map(function (t) {
-      return btn('view', t[0], ic(t[1]) + '<span>' + t[2] + '</span>', ui.view === t[0] ? 'on' : '', ui.view === t[0] ? ' aria-current="page"' : '');
+      return btn('view', t[0], ic(t[1]) + '<span>' + t[2] + '</span>', at === t[0] ? 'on' : '', at === t[0] ? ' aria-current="page"' : '');
     }).join('') + '</nav>';
   }
   function cell(label, control, cls) { return '<div class="cell ' + (cls || '') + '"><span>' + label + '</span>' + control + '</div>'; }
@@ -138,23 +140,35 @@
   function order(n) {
     return n > 1 ? '<div class="chips">' + btn('shuffle', '', ic('shuffle') + 'Auslosen') + btn('rotate', '', ic('rotate') + 'Reihenfolge drehen') + '</div>' : '';
   }
+  /* Legs ändert man oft, den Rest fast nie: Der steht zusammengefasst in einer Zeile und klappt auf */
   function rules() {
-    var c = db.setup;
+    var c = db.setup, x01 = c.game === 'x01', open = ui.rules;
+    var short = (x01 ? { double: 'Double Out', master: 'Master Out', single: 'Single Out' }[c.out] + (c.in === 'double' ? ', Double In' : '') : c.variant === 'cutthroat' ? 'Cut-Throat' : 'Standard') + (c.sets > 1 ? ', ' + c.sets + ' Sätze' : '');
     return '<div class="modes">' + [[301, '301'], [501, '501'], [701, '701'], ['cricket', 'Cricket']].map(function (m) {
         var on = String(m[0]) === String(c.game === 'cricket' ? 'cricket' : c.start);
         return btn('mode', m[0], m[1], 'glass' + (on ? ' on' : ''), ' aria-pressed="' + on + '"');
-      }).join('') + '</div><div class="list">' +
-      (c.game === 'x01'
+      }).join('') + '</div><div class="list">' + cell(c.sets > 1 ? 'Legs zum Satz' : 'Legs zum Sieg', stepper('legs', c.legs)) +
+      btn('rules', '', '<span>Regeln</span><small>' + short + '</small>' + ic('down'), 'cell fold' + (open ? ' open' : ''), ' aria-expanded="' + open + '"') +
+      (!open ? '' : (x01
         ? cell('Ende', seg('out', c.out, [['double', 'Double'], ['master', 'Master'], ['single', 'Single']], 'Ende')) +
           cell('Anfang', seg('in', c.in, [['single', 'Straight'], ['double', 'Double']], 'Anfang'))
         : cell('Regel', seg('variant', c.variant, [['standard', 'Standard'], ['cutthroat', 'Cut-Throat']], 'Regel'))) +
-      cell('Legs zum Satz', stepper('legs', c.legs)) + cell('Sätze zum Sieg', stepper('sets', c.sets)) + '</div>';
+      cell('Sätze zum Sieg', stepper('sets', c.sets))) + '</div>';
+  }
+  /* Kurzer Stand des laufenden Dartabends, führt zum Abendfazit */
+  function tonight() {
+    var l = V.games(db.history);
+    if (l.length < 2 || V.night(l[0].at) !== V.night(Date.now())) return '';
+    var x = evening(l), lead = x.lead;
+    return btn('tonight', '', '<span class="avatars">' + lead.slice(0, 3).map(avatar).join('') + '</span><span class="txt"><b>Dartabend heute</b><small>' + l.length + ' Spiele, ' +
+      (lead.length > 1 ? 'Gleichstand an der Spitze' : esc(nameOf(lead[0])) + ' führt mit ' + wins(lead[0].w)) + '</small></span>' + ic('next'), 'resume glass');
   }
   function home() {
-    var cur = db.current, n = db.picked.length;
+    var cur = db.current, n = db.picked.length, first = !visible().length && !cur;
+    if (first) return '<main class="page home"><div class="hero">' + window.Board.svg(false) + '</div><div class="setup"><h1>Willkommen beim Dartabend</h1><p class="lead">Die App zählt mit, rechnet den Finishweg aus und merkt sich, wer der Beste ist. Trag dich und deine Freunde ein, dann geht es los.</p><div class="small-board">' + window.Board.svg(false) + '</div><div class="first">' + btn('add', '', 'Spieler hinzufügen', 'primary big') + '</div>' + R.home() + '</div></main>' + tabs();
     return '<main class="page home"><div class="hero">' + window.Board.svg(false) + '</div><div class="setup"><h1>Neues Spiel</h1><div class="chips extra">' + btn('tour', '', ic('trophy') + (db.tour ? 'Turnier fortsetzen' : 'Turnier'), 'glass', ' aria-label="' + (db.tour ? 'Turnier fortsetzen' : 'Turnier, jeder gegen jeden') + '"') +
       (N.available() ? btn('view', 'online', ic('globe') + 'Online', 'glass', ' aria-label="Online gegen Freunde"') : '') + '</div>' +
-      (cur ? btn('resume', '', '<span class="avatars">' + cur.cfg.players.slice(0, 4).map(avatar).join('') + '</span><span class="txt"><b>Weiterspielen</b><small>' + esc(cur.cfg.players.map(nameOf).join(' gegen ')) + '</small></span>' + ic('next'), 'resume glass') : '') +
+      (cur ? btn('resume', '', '<span class="avatars">' + cur.cfg.players.slice(0, 4).map(avatar).join('') + '</span><span class="txt"><b>Weiterspielen</b><small>' + esc(cur.cfg.players.map(nameOf).join(' gegen ')) + '</small></span>' + ic('next'), 'resume glass') : tonight()) +
       R.home() + '<h2>Spieler</h2>' + people() + order(n) +
       '<h2>Spiel</h2>' + rules() +
       '<div class="go">' + btn('start', '', n ? 'Spiel starten' : 'Erst Spieler auswählen', 'primary big', n ? '' : ' disabled') + '</div>' +
@@ -375,7 +389,7 @@
   function online() {
     var ready = db.picked.length > 0, h = '<main class="page narrow">';
     if (!room) {
-      return h + '<h1>Online spielen</h1><p class="foot">Einer eröffnet einen Raum und schickt den anderen den Code. Jeder trägt auf seinem Gerät die eigenen Würfe ein.</p>' +
+      return h + btn('view', 'home', ic('back'), 'round glass back', ' aria-label="Zurück"') + '<h1>Online spielen</h1><p class="foot">Einer eröffnet einen Raum und schickt den anderen den Code. Jeder trägt auf seinem Gerät die eigenen Würfe ein.</p>' +
         '<h2>Wer wirft an diesem Gerät?</h2>' + people() +
         '<h2>Raum eröffnen</h2>' + btn('host', '', 'Raum eröffnen', 'primary big', ready ? '' : ' disabled') + '<p class="foot">Gespielt wird ' + esc(cfgText(db.setup)) + '. Ändern kannst du das unter „Spielen“.</p>' +
         '<h2>Raum beitreten</h2><form class="field join"><input name="n" maxlength="12" autocomplete="off" autocapitalize="characters" spellcheck="false" placeholder="Code" aria-label="Code" value="' + esc(ui.code || '') + '"><button class="primary"' + (ready ? '' : ' disabled') + '>Beitreten</button></form>' +
@@ -466,7 +480,7 @@
   function game() {
     if (state.winner >= 0) return result();
     var c = state.cfg, t = ui.toast, h;
-    h = '<div class="game"><header class="bar-top">' + btn('menu', '', ic('more'), 'round glass', ' aria-label="Menü"') + '<span class="title">' + esc(cfgText(c)) + '</span>' +
+    h = '<div class="game' + (c.game === 'x01' && db.settings.input === 'sum' && !botTurn() ? ' roomy' : '') + '"><header class="bar-top">' + btn('menu', '', ic('more'), 'round glass', ' aria-label="Menü"') + '<span class="title">' + esc(cfgText(c)) + '</span>' +
       btn('undo', '', ic('undo'), 'round glass', ' aria-label="Rückgängig"' + (mayUndo() ? '' : ' disabled')) + '</header>' +
       '<div class="scores n' + state.players.length + (c.game === 'cricket' ? ' crick' : '') + '">' + (c.game === 'x01' ? x01Cards() : cricketTable()) + '</div>' +
       '<div class="pad glass">' + netLine() + (mayThrow() ? slots() + (c.game === 'x01' ? x01Pad() : cricketPad()) : waiting()) + '</div>' +
@@ -560,7 +574,7 @@
     var p = state.players[state.turn], canOut = p.open && E.checkout(p.score, 3, state.cfg.out);
     return h + '<div class="sumpad"><div class="quick keyset">' + [26, 41, 45, 60, 81, 85, 100, 140, 180].map(function (q) { return btn('quick', q, q); }).join('') + '</div>' +
       '<div class="keys keyset">' + [1, 2, 3, 4, 5, 6, 7, 8, 9].map(function (k) { return btn('digit', k, k); }).join('') +
-      btn('del', '', ic('del'), '', ' aria-label="Ziffer löschen"') + btn('digit', 0, 0) + btn('ok', '', ui.num ? 'OK' : 'Kein Score', 'primary word') + '</div></div>' +
+      btn('del', '', ic('del'), '', ' aria-label="Ziffer löschen"') + btn('digit', 0, 0) + btn('ok', '', ui.num ? 'OK' : 'Kein Score', ui.num ? 'primary word' : 'word') + '</div></div>' +
       (canOut ? btn('quick', p.score, 'Rest ' + p.score + ' ausgemacht', 'wide primary') : btn('ok', 'bust', 'Überworfen', 'wide'));
   }
   function cricketPad() {
@@ -580,8 +594,8 @@
     var w = state.players[state.winner], c = state.cfg, duo = state.players.length > 1;
     var tally = state.players.map(function (p) { return c.sets > 1 ? p.sets : p.st.legs; }).join(' : ');
     return (ui.fx === 'win' ? confetti() : '') + '<main class="page narrow result"><div class="winner" style="' + tint(w.id) + '">' + avatar(w) + '<span>' + (duo ? 'Sieg für' : 'Geschafft') + '</span><h1>' + esc(nameOf(w)) + '</h1>' +
-      (duo ? '<div class="tally">' + tally + '</div>' : '') + '<p>' + esc(cfgText(c)) + '</p></div>' +
-      bests() + compare(c.game, state.players, state.players.map(function (p) { return p.st; })) +
+      (duo ? '<div class="tally">' + tally + '</div>' : '') + '<p>' + esc(cfgText(c)) + '</p></div>' + (duo ? shareBtn(db.current.id) : '') +
+      bests() + compare(c.game, state.players, state.players.map(function (p) { return p.st; })) + legs(state) +
       (tourGame() ? '<div class="go">' + btn('finish', '', 'Weiter im Turnier', 'primary big') + '</div>' : isGuest() ? '<p class="foot center">' + (room ? 'Eine Revanche startet, wer den Raum eröffnet hat.' : 'Der Raum ist geschlossen.') + '</p><div class="go">' + btn('finish', '', 'Fertig', 'primary big') + '</div>'
         : '<div class="go two">' + btn('finish', '', 'Fertig', 'big') + btn('rematch', '', 'Revanche', 'primary big') + '</div>') +
       (mayUndo() ? '<div class="center">' + btn('undo', '', 'Letzte Eingabe zurücknehmen', 'link') + '</div>' : '') + '</main>';
@@ -663,9 +677,9 @@
   function toTour() { ui.view = 'tour'; state = null; if (lock) { lock.release(); lock = null; } window.scrollTo(0, 0); }
 
   /* ---------- Statistik ---------- */
-  function totals(id, g) {
+  function totals(id, g, list) {
     var t = E.emptyStats(), games = 0, wins = 0, line = [], duels = Object.create(null);
-    db.history.forEach(function (m) {
+    (list || db.history).forEach(function (m) {
       if (m.cfg.game !== g) return;
       m.cfg.players.forEach(function (p, i) {
         if (S.rootId(db.players, p.id) !== id) return;
@@ -683,26 +697,96 @@
   function stats() {
     if (ui.detail) return detail();
     if (ui.player) return playerPage();
-    var ps = visible();
-    var rows = ps.map(function (p) { return { p: p, x: totals(p.id, 'x01'), c: totals(p.id, 'cricket') }; });
+    var range = ui.range, month = Date.now() - 30 * 864e5;
+    var head = '<main class="page narrow"><h1>Statistik</h1>' + (db.history.length ? '<div class="ranges">' + seg('range', range, [['all', 'Gesamt'], ['month', '30 Tage'], ['night', 'Dartabend']], 'Zeitraum') + '</div>' : '');
+    if (range === 'night' && db.history.length) return head + nightPage() + '</main>' + tabs();
+    var list = range === 'month' ? db.history.filter(function (m) { return m.at > month; }) : db.history;
+    var rows = visible().map(function (p) { return { p: p, x: totals(p.id, 'x01', list), c: totals(p.id, 'cricket', list) }; });
+    if (list !== db.history) rows = rows.filter(function (r) { return r.x.line.length + r.c.line.length; });
     rows.sort(function (a, b) { return E.avg(b.x.t.pts, b.x.t.darts) - E.avg(a.x.t.pts, a.x.t.darts); });
-    return '<main class="page narrow"><h1>Statistik</h1>' +
+    return head +
       (rows.length ? '<h2>Rangliste</h2><div class="list rank">' + rows.map(function (r) {
         var g = r.x.games + r.c.games;
-        return btn('player', r.p.id, avatar(r.p) + '<span class="txt"><b>' + esc(r.p.name) + '</b><small>' + (r.x.wins + r.c.wins) + ' von ' + g + (g === 1 ? ' Spiel' : ' Spielen') + ' gewonnen</small></span><span class="fig"><b>' +
+        return btn('player', r.p.id, avatar(r.p) + '<span class="txt"><b>' + esc(r.p.name) + '</b><small>' + (r.x.wins + r.c.wins) + ' von ' + g + ' gewonnen</small></span><span class="fig"><b>' +
           (r.x.t.darts ? dec(E.avg(r.x.t.pts, r.x.t.darts)) : '–') + '</b><small>Average</small></span>' + ic('next'), 'cell');
-      }).join('') + '</div>' + (rows.length > 1 ? '<p class="foot">Steht jemand doppelt drin? Tippe den Doppelgänger an und führe ihn zusammen.</p>' : '') : '<p class="foot">Noch keine Spieler angelegt.</p>') +
-      '<h2>Letzte Spiele</h2>' + (db.history.length ? '<div class="list">' + db.history.slice(-50).reverse().map(function (m) {
+      }).join('') + '</div>' + (rows.length > 1 ? '<p class="foot">Steht jemand doppelt drin? Tippe den Doppelgänger an und führe ihn zusammen.</p>' : '') : '<p class="foot">' + (range === 'month' ? 'In den letzten 30 Tagen hat niemand gespielt.' : 'Noch keine Spieler angelegt.') + '</p>') +
+      '<h2>Letzte Spiele</h2>' + (list.length ? '<div class="list">' + list.slice(-50).reverse().map(matchRow).join('') + '</div>' : '<p class="foot">Fertige Spiele erscheinen hier.</p>') + '</main>' + tabs();
+  }
+  function matchRow(m) {
         var res = m.cfg.players.map(function (p, i) { return (i === m.winner ? '<b>' : '') + esc(nameOf(p)) + ' ' + (m.cfg.sets > 1 ? m.stats[i].sets : m.stats[i].legs) + (i === m.winner ? '</b>' : ''); }).join(' · ');
         return btn('detail', m.id, '<span class="txt"><span>' + res + '</span><small>' + new Date(m.at).toLocaleDateString('de-DE') + ', ' + esc(cfgText(m.cfg)) + '</small></span>' + ic('next'), 'cell');
-      }).join('') + '</div>' : '<p class="foot">Fertige Spiele erscheinen hier.</p>') + '</main>' + tabs();
+  }
+
+  /* ---------- Dartabend ---------- */
+  function wins(n) { return n + (n === 1 ? ' Sieg' : ' Siegen'); }
+  function names(ids) { return ids.map(function (id) { return nameOf({ id: id, name: '?' }); }).join(', '); }
+  function evening(l) { return V.summary(l, function (id) { return S.rootId(db.players, id); }); }
+  /* Bestleistungen als [Name, Wert, wer] */
+  function heroes(top) {
+    return [['Bester Average', top.avg && dec(top.avg.v), top.avg], ['Höchstes Finish', top.hf && String(top.hf.v), top.hf], ['Höchste Aufnahme', top.hs && String(top.hs.v), top.hs],
+      ['Meiste 180er', top.b180 && String(top.b180.v), top.b180], ['Kürzestes 501-Leg', top.leg && top.leg.v + ' Pfeile', top.leg]]
+      .filter(function (f) { return f[2]; }).map(function (f) { return [f[0], f[1], names(f[2].ids)]; });
+  }
+  function nightDate(l) { return new Date(l[0].at - 6 * 36e5).toLocaleDateString('de-DE', { weekday: 'long', day: 'numeric', month: 'long' }); }
+  function nightPage() {
+    var l = V.games(db.history);
+    if (!l.length) return '<p class="foot">Sobald ihr gegeneinander spielt, steht hier, wer den Abend gewinnt.</p>';
+    var x = evening(l), lead = x.lead[0], today = V.night(l[0].at) === V.night(Date.now());
+    return '<div class="winner night" style="' + tint(lead.id) + '">' + avatar(lead) + '<span>' + (x.lead.length > 1 ? 'Gleichstand zwischen' : today ? 'Vorn liegt' : 'Den Abend gewann') + '</span><h1>' + esc(names(x.lead.map(function (r) { return r.id; }))) + '</h1><p>' +
+      esc(nightDate(l)) + ', ' + l.length + (l.length === 1 ? ' Spiel' : ' Spiele') + '</p></div>' + shareBtn('night') +
+      '<h2>Siege</h2><div class="list rank">' + x.rows.map(function (r) {
+        return btn('player', r.id, avatar(r) + '<span class="txt"><b>' + esc(nameOf(r)) + '</b><small>' + r.n + (r.n === 1 ? ' Spiel' : ' Spiele') + (r.t.darts ? ', Average ' + dec(E.avg(r.t.pts, r.t.darts)) : '') + '</small></span><b class="score">' + r.w + '</b>' + ic('next'), 'cell');
+      }).join('') + '</div>' +
+      (x.top.avg ? '<h2>Bestleistungen</h2><div class="list">' + heroes(x.top).map(function (f) { return '<div class="cell"><span class="txt"><b>' + f[0] + '</b><small>' + esc(f[2]) + '</small></span><b class="score">' + f[1] + '</b></div>'; }).join('') + '</div>' : '') +
+      '<h2>Spiele</h2><div class="list">' + l.slice().reverse().map(matchRow).join('') + '</div>';
+  }
+
+  /* Verlauf: wer welches Leg geholt hat */
+  function replayed(m) { try { return E.replay(m.cfg, m.events); } catch (e) { return null; } }
+  function legs(s) {
+    if (!s || s.legLog.length < 2) return '';
+    return '<h2>Legs</h2><div class="list">' + s.legLog.map(function (l, i) {
+      var p = s.players[l.winner];
+      return '<div class="cell leg"><small>' + (i + 1) + '.</small>' + avatar(p) + '<span class="txt pad-l"><b>' + esc(nameOf(p)) + '</b></span><small>' + (s.cfg.game === 'x01' ? 'Finish ' + l.finish + ', ' : '') + l.darts + ' Pfeile</small></div>';
+    }).join('') + '</div>';
+  }
+
+  /* ---------- Als Bild teilen ---------- */
+  function shareBtn(id) { return '<div class="chips mid-chips">' + btn('picture', id, ic('share') + 'Als Bild teilen') + '</div>'; }
+  function pictureOf(id) {
+    function line(p, value, small) { var n = nameOf(p); return { name: n, initials: initials(n), color: colorOf(p.id)[0], value: value, small: small }; }
+    if (id === 'night') {
+      var l = V.games(db.history), x = evening(l);
+      return { over: x.lead.length > 1 ? 'Gleichstand zwischen' : 'Den Dartabend gewinnt', title: names(x.lead.map(function (r) { return r.id; })), big: x.lead[0].w + (x.lead[0].w === 1 ? ' Sieg' : ' Siege'), sub: nightDate(l) + ', ' + l.length + (l.length === 1 ? ' Spiel' : ' Spiele'), colors: colorOf(x.lead[0].id),
+        rows: x.rows.map(function (r) { return line(r, String(r.w), r.t.darts ? 'Average ' + dec(E.avg(r.t.pts, r.t.darts)) : ''); }), facts: heroes(x.top) };
+    }
+    var cur = db.current && db.current.id === id, m = cur ? db.current : db.history.filter(function (h) { return h.id === id; })[0];
+    var st = cur ? state.players.map(function (p) { return p.st; }) : m.stats, w = cur ? state.winner : m.winner, c = m.cfg, ps = c.players, x01 = c.game === 'x01';
+    var sum = V.summary([{ cfg: c, stats: st, winner: w }], function (i) { return i; });
+    return { over: 'Sieg für', title: nameOf(ps[w]), big: st.map(function (t) { return c.sets > 1 ? t.sets : t.legs; }).join(' : '), sub: cfgText(c) + ', ' + new Date(m.at).toLocaleDateString('de-DE'), colors: colorOf(ps[w].id),
+      rows: ps.map(function (p, i) { var t = st[i]; return line(p, x01 ? dec(E.avg(t.pts, t.darts)) : dec(E.avg(t.marks, t.darts), 2), x01 ? 'Average' : 'Marks'); }), facts: heroes(sum.top).filter(function (f) { return f[0] !== 'Bester Average'; }) };
+  }
+  function sharePicture(id) {
+    V.draw(pictureOf(id)).then(function (c) {
+      var show = function () {
+        var url = c.toDataURL('image/png');
+        ask('Bild zum Teilen', [['Schließen', function () {}]], { focus: '.save', text: 'Speichern, oder das Bild gedrückt halten und kopieren.', html: '<img class="shot" src="' + url + '" alt="Ergebnis als Bild"><a class="save" download="Dartabend.png" href="' + url + '">Bild speichern</a>' });
+        render();
+      };
+      c.toBlob(function (blob) {
+        var f = null;
+        try { f = new File([blob], 'Dartabend.png', { type: 'image/png' }); } catch (e) { /* ältere Browser */ }
+        if (f && navigator.canShare && navigator.canShare({ files: [f] })) navigator.share({ files: [f] }).catch(function (e) { if (e.name !== 'AbortError') show(); });
+        else show();
+      }, 'image/png');
+    });
   }
   function backBar() { return btn('back', '', ic('back'), 'round glass back', ' aria-label="Zurück"'); }
   function detail() {
     var m = db.history.filter(function (x) { return x.id === ui.detail; })[0];
     return '<main class="page narrow">' + backBar() + '<h1>' + esc(m.cfg.players.map(nameOf).join(' gegen ')) + '</h1><p class="foot">' +
       new Date(m.at).toLocaleString('de-DE', { dateStyle: 'medium', timeStyle: 'short' }) + ', ' + esc(cfgText(m.cfg)) + '</p>' +
-      compare(m.cfg.game, m.cfg.players, m.stats) + '<div class="list">' + btn('delmatch', m.id, 'Spiel löschen', 'cell danger') + '</div></main>' + tabs();
+      (m.cfg.players.length > 1 ? shareBtn(m.id) : '') + compare(m.cfg.game, m.cfg.players, m.stats) + legs(replayed(m)) + '<div class="list">' + btn('delmatch', m.id, 'Spiel löschen', 'cell danger') + '</div></main>' + tabs();
   }
   /* Siege gegen jeden einzelnen Gegner, nur Spiele zu zweit */
   function balance(a, b) {
@@ -812,7 +896,7 @@
   /* Hintergrund leuchtet in der Farbe dessen, der dran ist, und blendet beim Wechsel über */
   var glow = '';
   function ambient() {
-    var ids = ui.view === 'train' && drill ? [drill.players[drill.over ? drill.leaders[0] : drill.turn].id] : ui.view === 'game' && state ? [state.players[state.winner >= 0 ? state.winner : state.turn].id] : ui.player ? [ui.player] : ui.view === 'tour' && db.tour ? [table(db.tour)[0].p.id] : db.picked;
+    var ids = ui.view === 'train' && drill ? [drill.players[drill.over ? drill.leaders[0] : drill.turn].id] : ui.view === 'game' && state ? [state.players[state.winner >= 0 ? state.winner : state.turn].id] : ui.player ? [ui.player] : ui.view === 'tour' && db.tour ? [table(db.tour)[0].p.id] : ui.view === 'stats' && ui.range === 'night' && !ui.detail && V.games(db.history).length ? [evening(V.games(db.history)).lead[0].id] : db.picked;
     var a = ids.length ? colorOf(ids[0]) : COLORS[0], b = ids.length > 1 ? colorOf(ids[1]) : a, key = a[0] + '/' + b[0];
     root.style.setProperty('--ta', a[0]); root.style.setProperty('--tb', a[1]);
     if (key === glow) return;
@@ -1056,6 +1140,8 @@
         }, 'danger']], { text: 'Auf der Startseite bleibt das Spiel gespeichert.' });
     },
     add: addSheet,
+    rules: function () { ui.rules = !ui.rules; }, range: function (v) { ui.range = v; }, picture: sharePicture,
+    tonight: function () { ui.range = 'night'; act.view('stats'); },
     install: function () { var e = installer; installer = null; if (e) e.prompt(); },
     bots: function () { botSheet(); },
     foe: function (id) {
@@ -1143,7 +1229,7 @@
       var t = !!tourGame(), bots = state.players.some(function (p) { return isBot(p.id); });
       archive(); leave(); if (t) toTour(); else if (bots) toPractice(); else home_();
     },
-    detail: function (v) { ui.detail = v; window.scrollTo(0, 0); }, player: function (v) { ui.player = v; window.scrollTo(0, 0); },
+    detail: function (v) { ui.detail = v; window.scrollTo(0, 0); }, player: function (v) { if (!byId(v)) return; ui.player = v; window.scrollTo(0, 0); },
     back: function () { if (ui.view === 'round' || ui.view === 'privacy') return act.view('settings'); ui.detail = ui.player = null; },
     delmatch: function (id) {
       if (!A.mayDelete(id)) return ask('Das Spiel gehört der Runde', [['OK', function () {}]], { text: 'Löschen kann es nur, wer es eingetragen hat, oder wer die Runde leitet.' });
