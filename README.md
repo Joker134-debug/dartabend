@@ -1,9 +1,10 @@
 # Dartabend (Arbeitstitel)
 
-Dart-Zähler für Laptop, iPad (ab iPadOS 15) und iPhone. Eine Web-App ohne Framework und ohne Laufzeit-Abhängigkeiten.
+Dart-Zähler für Laptop, iPad (ab iPadOS 15) und iPhone. Eine Web-App ohne Framework. Einzige mitgelieferte Bibliothek ist PeerJS für das Online-Spiel (`src/vendor/`, MIT).
 
 - `src/engine.js` Spielregeln, Checkout-Wege, Statistik. Ohne Oberfläche, läuft auch in Node.
 - `src/store.js` Speicherung auf dem Gerät, Export und Import.
+- `src/net.js` Online-Spiel: Raum, Übertragung, Prüfung fremder Nachrichten. Ohne Oberfläche.
 - `src/board.js`, `src/app.js`, `src/style.css` Oberfläche.
 - `dist/Dartabend.html` fertige Einzeldatei zum Doppelklicken.
 - `docs/` installierbare Fassung mit Offline-Betrieb, ausgeliefert über GitHub Pages: https://joker134-debug.github.io/dartabend/
@@ -12,6 +13,19 @@ Bauen: `node tools/build.js` (nur Node nötig). Testen: `npm i`, `npm test`, `CH
 
 ## Regeln für Änderungen
 - Syntax höchstens ES2015, kein CSS/JS, das Safari 15.0 nicht kennt (`:has`, `dvh`, `color-mix`, Verschachtelung, `.at()`, `structuredClone`).
-- Ein Spiel ist `cfg` plus Ereignisliste, der Stand wird immer neu berechnet. Online-Spiel soll dieselbe Liste übertragen.
+- Ein Spiel ist `cfg` plus Ereignisliste, der Stand wird immer neu berechnet. Online überträgt dieselbe Liste.
 - Überworfen zählt als 3 Pfeile mit 0 Punkten. Rest 50 zählt bei Einzelpfeilen als Doppelversuch, wenn 25/Bull getroffen wurde oder es der letzte Pfeil war.
 - Speicherschlüssel `dart.v1`: bestehende Daten müssen nach Updates lesbar bleiben.
+
+## Online-Spiel
+- Ein Gerät eröffnet den Raum und führt das Spiel, die anderen treten mit dem Code bei. Die Geräte reden direkt miteinander (WebRTC), der kostenlose öffentliche Vermittler von PeerJS bringt sie nur zusammen. Es gibt keinen eigenen Server.
+- Der Gastgeber nimmt nur Würfe von dem an, der am Zug ist. Nach dem Start kommt niemand Neues mehr hinein, wer schon dabei war, kommt mit seinem geheimen Schlüssel zurück.
+- Die App des Gastgebers muss offen bleiben. Lädt sie neu, geht das Spiel weiter.
+- Wird der Vermittler unzuverlässig: eigenen PeerServer aufsetzen, Adresse in `newPeer` (`src/net.js`) und `SERVER` (`tools/build.js`) eintragen.
+- `test/online.test.js` spielt mit zwei Browsern über einen örtlichen Vermittler.
+
+## Sicherheit
+- Alles aus Speicher, Sicherung oder Netz ist fremd: erst durch die Prüfung in `src/store.js`, Anzeige immer über `esc()`. Neue Spielarten, Startwerte oder Einstellungen dort eintragen, sonst werden sie beim Laden verworfen (Original bleibt unter `dart.v1.defekt`).
+- `tools/build.js` setzt eine Content-Security-Policy mit Prüfsummen. Keine `onclick`-Attribute, keine fremden Skripte. Server-Adressen für Online in `SERVER` eintragen.
+- Der Service Worker speichert nur die Dateien aus `FILES`.
+- Keine Schlüssel oder Passwörter ins Repository, es ist öffentlich.

@@ -8,12 +8,12 @@
    Gastgeber -> Gast:  lobby {cfg}  game {id, at, cfg, events, off, prev}  no {why}  pong  bye        */
 (function (root) {
   'use strict';
-  var E = root.Engine || require('./engine.js');
+  var E = root.Engine || require('./engine.js'), S = root.Store || require('./store.js').Store;
 
   var ABC = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789', PREFIX = 'dartabend-1-';
   var MAX_IN = 4096, MAX_GAME = 200000, MAX_EVENTS = 4000, MAX_PLAYERS = 8;
   var PING = 4000, DEAD = 13000, HELLO = 10000, RATE = 20;
-  var ID = /^[A-Za-z0-9_-]{1,40}$/, TOKEN = /^[A-Z2-9]{24}$/, EVENT = /^(M|[SDT]\d{1,2}|#\d{1,3}(\/[123]\/[0-3])?)$/;
+  var EVENT = /^(M|[SDT]\d{1,2}|#\d{1,3}(\/[123]\/[0-3])?)$/;
 
   /* ---------- Prüfungen: Alles, was von außen kommt, wird neu aufgebaut statt übernommen ---------- */
   function random(n) {
@@ -26,34 +26,12 @@
     var c = String(t).toUpperCase().replace(/[^A-Z0-9]/g, '');
     return c.length === 8 && /^[A-HJ-NP-Z2-9]+$/.test(c) ? c : null;
   }
-  function cleanPlayers(list) {
-    if (!Array.isArray(list) || !list.length || list.length > MAX_PLAYERS) return null;
-    var seen = Object.create(null), out = [];
-    for (var i = 0; i < list.length; i++) {
-      var p = list[i], name = p && typeof p.name === 'string' ? p.name.replace(/\s+/g, ' ').trim().slice(0, 20) : '';
-      if (!name || typeof p.id !== 'string' || !ID.test(p.id) || seen[p.id]) return null;
-      seen[p.id] = true;
-      out.push({ id: p.id, name: name });
-    }
-    return out;
-  }
-  function oneOf(v, list) { return list.indexOf(v) >= 0; }
-  function count(v) { return typeof v === 'number' && v >= 1 && v <= 15 && v % 1 === 0; }
   function cleanCfg(c) {
-    var players = c && cleanPlayers(c.players);
-    if (!players || !count(c.legs) || !count(c.sets)) return null;
-    var r = { game: c.game, legs: c.legs, sets: c.sets, players: players };
-    if (c.game === 'x01') {
-      if (!oneOf(c.start, [301, 501, 701]) || !oneOf(c.in, ['single', 'double']) || !oneOf(c.out, ['single', 'double', 'master'])) return null;
-      r.start = c.start; r.in = c.in; r.out = c.out;
-    } else if (c.game === 'cricket') {
-      if (!oneOf(c.variant, ['standard', 'cutthroat'])) return null;
-      r.variant = c.variant;
-    } else return null;
-    return r;
+    var r = S.cleanCfg(c);
+    return r && S.cleanPlayers(r.players) && (r.game !== 'x01' || [301, 501, 701].indexOf(r.start) >= 0) ? r : null;
   }
   function cleanGame(g) {
-    if (!g || typeof g.id !== 'string' || !ID.test(g.id) || !Array.isArray(g.events) || g.events.length > MAX_EVENTS) return null;
+    if (!g || !S.goodId(g.id) || !Array.isArray(g.events) || g.events.length > MAX_EVENTS) return null;
     var cfg = cleanCfg(g.cfg);
     if (!cfg || !g.events.every(function (e) { return typeof e === 'string' && EVENT.test(e); })) return null;
     try { E.replay(cfg, g.events); } catch (e) { return null; }
@@ -110,8 +88,8 @@
     function refuse(link, why) { link.send(JSON.stringify({ t: 'no', why: why })); setTimeout(link.close, 500); }
 
     function hello(link, m) {
-      var players = cleanPlayers(m.players), g = o.game();
-      if (typeof m.token !== 'string' || !TOKEN.test(m.token) || !players) return refuse(link, 'bad');
+      var players = S.cleanPlayers(m.players), g = o.game();
+      if (!S.goodToken(m.token) || !players) return refuse(link, 'bad');
       var old = members.filter(function (x) { return x.token === m.token; })[0];
       if (g && !old) return refuse(link, 'running');
       if (!g) {
@@ -187,7 +165,7 @@
 
   /* ---------- Übertragung mit PeerJS ---------- */
   function newPeer(id, token) {
-    var opt = Object.assign({ debug: 0 }, root.DARTABEND_PEER);
+    var opt = { debug: 0 };
     if (token) opt.token = token;
     return id ? new root.Peer(id, opt) : new root.Peer(opt);
   }

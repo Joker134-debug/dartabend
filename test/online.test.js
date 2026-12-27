@@ -1,17 +1,23 @@
 /* Zwei Geräte spielen über einen örtlichen Vermittler gegeneinander. Aufruf: CHROME=/pfad/zu/chrome node --test test/online.test.js */
-const test = require('node:test'), a = require('node:assert/strict'), path = require('path');
+const test = require('node:test'), a = require('node:assert/strict'), path = require('path'), fs = require('fs'), os = require('os'), { execFileSync } = require('child_process');
 const { chromium } = require('playwright-core'), { PeerServer } = require('peer');
 const shots = process.env.SHOTS, file = 'file://' + path.join(__dirname, '../dist/Dartabend.html');
 let b, server, port;
+function cert() {
+  const d = fs.mkdtempSync(path.join(os.tmpdir(), 'dart-')), k = path.join(d, 'k'), c = path.join(d, 'c');
+  execFileSync('openssl', ['req', '-x509', '-newkey', 'rsa:2048', '-nodes', '-keyout', k, '-out', c, '-days', '1', '-subj', '/CN=0.peerjs.com'], { stdio: 'ignore' });
+  const r = { key: fs.readFileSync(k, 'utf8'), cert: fs.readFileSync(c, 'utf8') };
+  fs.rmSync(d, { recursive: true }); return r;
+}
 test.before(async () => {
-  b = await chromium.launch({ executablePath: process.env.CHROME, args: ['--disable-features=WebRtcHideLocalIpsWithMdns'] });
-  await new Promise(r => { server = PeerServer({ port: 0, host: '127.0.0.1', path: '/' }, s => { port = s.address().port; r(); }); });
+  await new Promise(r => { server = PeerServer({ port: 0, host: '127.0.0.1', path: '/', ssl: cert() }, s => { port = s.address().port; r(); }); });
+  /* Die App bleibt unverändert, nur die Adresse des Vermittlers zeigt auf diesen Rechner */
+  b = await chromium.launch({ executablePath: process.env.CHROME, args: ['--disable-features=WebRtcHideLocalIpsWithMdns', '--no-proxy-server', '--ignore-certificate-errors', '--host-resolver-rules=MAP 0.peerjs.com:443 127.0.0.1:' + port] });
 });
 test.after(async () => { await b.close(); process.exit(); });
 async function device(name, w, h, hash = '') {
   const c = await b.newContext({ colorScheme: 'dark', reducedMotion: 'reduce', viewport: { width: w, height: h } }), p = await c.newPage();
   p.setDefaultTimeout(15000); p.errs = []; p.on('pageerror', e => p.errs.push(e.message));
-  await p.addInitScript(o => { window.DARTABEND_PEER = o; }, { host: '127.0.0.1', port, path: '/', secure: false, config: { iceServers: [] } });
   await p.goto(file + hash);
   p.t = t => p.getByRole('button', { name: t, exact: true }).click();
   p.see = t => p.getByText(t).first().waitFor();
