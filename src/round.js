@@ -20,7 +20,7 @@
     var was = A.me().id;
     A.sync({ db: h.db, save: h.save, changed: function () {
       if (!A.me()) { h.ask('Du bist abgemeldet', [okay()], { text: 'Dieses Gerät gehört nicht mehr zur Runde. Deine Spiele bleiben hier gespeichert.' }); if (h.ui.view === 'round') h.ui.view = 'settings'; return h.render(); }
-      if (h.ui.view === 'game' || h.ui.modal || /^(INPUT|TEXTAREA)$/.test((document.activeElement || {}).tagName)) return;
+      if (h.ui.view === 'game' || h.ui.view === 'train' || h.ui.modal || /^(INPUT|TEXTAREA)$/.test((document.activeElement || {}).tagName)) return;
       /* Die offene Seite kann nach dem Abgleich ins Leere zeigen */
       if (h.ui.player) h.ui.player = (h.byId(h.ui.player) || {}).id || null;
       if (h.ui.detail && !h.db.history.some(function (m) { return m.id === h.ui.detail; })) h.ui.detail = null;
@@ -94,7 +94,7 @@
         return me.chief && p.id !== me.id ? h.btn('roundperson', p.id, t + h.ic('next'), 'cell') : '<div class="cell">' + t + '</div>';
       }).join('') + '</div>' + (x.limit ? '<p class="foot">' + x.members.length + ' von höchstens ' + x.limit + ' Plätzen.</p>' : '') +
       '<div class="list">' + (me.chief ? row('roundinvite', '', 'Freund einladen') : '') + row('roundlink', me.id, 'Weiteres Gerät anmelden') + row('roundsync', '', 'Jetzt abgleichen') + '</div>' +
-      '<p class="foot">Spiele gegen den Computer bleiben nur auf diesem Gerät.</p>' +
+      '<p class="foot">Trainings und Spiele gegen Dartbots bleiben nur auf diesem Gerät.</p>' +
       '<div class="list">' + row('roundout', '', 'Auf diesem Gerät abmelden', 'danger') + (me.chief ? row('roundwipe', '', 'Runde für alle löschen', 'danger') : row('roundleave', '', 'Profil löschen', 'danger')) + '</div></main>' + h.tabs();
   }
   function privacy() {

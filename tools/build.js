@@ -17,7 +17,7 @@ const csp = web => {
     `connect-src ${[...(web ? ["'self'"] : []), ...SERVER].join(' ') || "'none'"}`, ...(web ? ["manifest-src 'self'", "worker-src 'self'"] : []), "base-uri 'none'", "form-action 'none'"];
   return `<meta http-equiv="Content-Security-Policy" content="${rules.join('; ')}"><meta name="referrer" content="no-referrer">\n`;
 };
-const js = ['vendor/peerjs.min', 'engine', 'bot', 'store', 'net', 'board', 'account', 'round', 'app'].map(f => `<script>\n${f === 'account' ? `self.DART_API=${JSON.stringify(API)};\n` : ''}${read(`src/${f}.js`)}</script>`).join('\n');
+const js = ['vendor/peerjs.min', 'engine', 'bot', 'practice', 'store', 'net', 'board', 'account', 'round', 'app'].map(f => `<script>\n${f === 'account' ? `self.DART_API=${JSON.stringify(API)};\n` : ''}${read(`src/${f}.js`)}</script>`).join('\n');
 const page = (head, web) => read('src/index.html').replace('<!--HEAD-->', () => csp(web) + head + `<style>\n${css}</style>`).replace('<!--SCRIPTS-->', () => js);
 fs.mkdirSync(out, { recursive: true });
 fs.rmSync(path.join(out, 'dist'), { recursive: true, force: true });

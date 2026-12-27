@@ -1,11 +1,11 @@
 {
   "name": "dartabend",
-  "version": "1.1.0",
+  "version": "1.2.0",
   "description": "Dart-Zähler für Laptop, iPad und Handy",
   "scripts": {
-    "test": "node --test test/engine.test.js test/bot.test.js test/net.test.js test/security.test.js test/players.test.js test/server.test.js",
+    "test": "node --test test/engine.test.js test/bot.test.js test/net.test.js test/security.test.js test/players.test.js test/practice.test.js test/server.test.js",
     "build": "node tools/build.js",
-    "test:ui": "node --test test/ui.test.js test/extras.test.js test/online.test.js test/android.test.js test/round.test.js"
+    "test:ui": "node --test test/ui.test.js test/extras.test.js test/online.test.js test/android.test.js test/training.test.js test/round.test.js"
   },
   "devDependencies": {
     "@fontsource-variable/inter": "^6.0.1",

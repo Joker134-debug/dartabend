@@ -4,9 +4,14 @@
   var KEY = 'dart.v1';
 
   function fresh() {
-    return { v: 1, players: [], picked: [], current: null, tour: null, history: [],
+    return { v: 1, players: [], picked: [], current: null, tour: null, history: [], practice: freshPractice(),
       setup: { game: 'x01', start: 501, in: 'single', out: 'double', variant: 'standard', legs: 2, sets: 1 },
       settings: { input: 'sum', askDoubles: true, voice: false, theme: 'auto' } };
+  }
+
+  /* Practice-Bereich: letzte Auswahl, laufendes Training und Ergebnisse (log) für die Bestwerte */
+  function freshPractice() {
+    return { kind: 'bots', bots: [], first: 'me', field: 'any', bull: true, level: 'easy', rounds: 10, current: null, log: [] };
   }
 
   function uid() {
@@ -193,14 +198,43 @@
     return games.length === n * (n - 1) / 2 && games.every(Boolean) ? { players: ps, cfg: cfg, games: games } : null;
   }
 
+  function cleanTraining(c) {
+    var g = c && c.cfg, ps = g && cleanPlayers(g.players), ev = c && cleanEvents(c.events), P = root.Practice, cfg;
+    if (!ps || !ps.every(human) || !ev || !goodId(c.id)) return null;
+    if (g.kind === 'clock' && oneOf(g.field, P.FIELDS) && typeof g.bull === 'boolean') cfg = { kind: g.kind, field: g.field, bull: g.bull, players: ps };
+    else if (g.kind === 'target' && oneOf(g.level, P.LEVELS) && oneOf(list(g.targets).length, P.ROUNDS) && g.targets.every(P.validGoal)) cfg = { kind: g.kind, level: g.level, targets: g.targets.slice(), players: ps };
+    else return null;
+    try { P.replay(cfg, ev); } catch (e) { return null; }
+    return { id: c.id, at: cleanTime(c.at), cfg: cfg, events: ev };
+  }
+  var MAX_LOG = 1000;
+  function cleanLog(l) {
+    var seen = Object.create(null);
+    return list(l).map(function (r) {
+      if (!r || !goodId(r.id) || !goodId(r.p) || isBot(r.p) || !root.Practice.validKey(r.k) || !whole(r.v, 0, 1e6) || seen[r.id + '/' + r.p]) return null;
+      seen[r.id + '/' + r.p] = true;
+      return { id: r.id, at: cleanTime(r.at), k: r.k, p: r.p, v: r.v };
+    }).filter(Boolean).sort(function (a, b) { return a.at - b.at; }).slice(-MAX_LOG);
+  }
+  function cleanBots(l) { return list(l).filter(function (id, i, all) { return all.indexOf(id) === i && root.Bot.find(id); }).slice(0, 7); }
+  function cleanPractice(raw, picked) {
+    var P = root.Practice, r = pickValid(freshPractice(), raw, { kind: among(['bots', 'clock', 'target']), first: among(['me', 'bot']), field: among(P.FIELDS), bull: among([true, false]), level: among(P.LEVELS), rounds: among(P.ROUNDS) });
+    /* Bis zur Einführung des Practice-Bereichs standen gewählte Computergegner zwischen den Spielern */
+    r.bots = cleanBots(raw ? raw.bots : picked);
+    r.current = cleanTraining(raw && raw.current);
+    r.log = cleanLog(raw && raw.log);
+    return r;
+  }
+
   function clean(raw) {
     var d = Object.assign(fresh(), raw), base = fresh();
     d.players = untangle(list(raw.players).map(cleanPlayer).filter(human));
     d.history = list(raw.history).map(cleanMatch).filter(Boolean);
     d.picked = list(raw.picked).filter(function (id, i, all) {
-      return all.indexOf(id) === i && (root.Bot.find(id) || d.players.some(function (p) { return p.id === id && !p.into; }));
+      return all.indexOf(id) === i && d.players.some(function (p) { return p.id === id && !p.into; });
     }).slice(0, 8);
     d.tour = cleanTour(raw.tour);
+    d.practice = cleanPractice(raw.practice, raw.picked);
     d.current = cleanCurrent(raw.current);
     d.setup = pickValid(base.setup, raw.setup, { game: among(['x01', 'cricket']), start: among([301, 501, 701]), in: among(['single', 'double']),
       out: among(['single', 'double', 'master']), variant: among(['standard', 'cutthroat']), legs: upTo15, sets: upTo15 });
@@ -223,7 +257,7 @@
   }
 
   function exportText(d) {
-    return JSON.stringify({ app: 'dart', v: 1, players: d.players, history: d.history });
+    return JSON.stringify({ app: 'dart', v: 1, players: d.players, history: d.history, practice: d.practice.log });
   }
 
   /* Führt eine Sicherung mit den vorhandenen Daten zusammen. Gleiche Namen gelten als dieselbe Person,
@@ -239,6 +273,7 @@
       if (twin && !merge(t, p.id, twin.id)) p.name = freeName(t, p.name, p.id);
     });
     d.players = t.players; d.history = t.history; d.picked = t.picked;
+    d.practice.log = cleanLog(d.practice.log.concat(list(x.practice)));
     return n;
   }
   /* Neue Spieler anlegen und fremde Zusammenführungen übernehmen, wo hier noch nichts entschieden ist */
