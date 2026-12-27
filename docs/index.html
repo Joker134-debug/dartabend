@@ -4,7 +4,7 @@
 <meta name="claude:search" content="Dart-Zähler für mehrere Spieler an einem Gerät: 301, 501, 701 und Cricket mit Legs und Sätzen, Average, Doppelquote, Checkout-Vorschlägen und Statistik. Eingabe als Summe, über Tasten oder direkt auf der gezeichneten Dartscheibe. Darts scoreboard, scorer, counter.">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover,interactive-widget=resizes-content">
 <meta name="color-scheme" content="light dark">
-<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'sha256-V6DhvgpnuqeRPk+J63lK2gTDf3GE+bx/myJAVFpSfNg=' 'sha256-kiXfIm+Nhels8m06bczxfFR07xltardLVQBAE6ejlnM=' 'sha256-8xaF+CqoKI8oEP36LYa9jaJybwxqEZh8YOJllnTHMfs=' 'sha256-lmww0L59IRlK0HEGZVxPn4yeOEuydoPwkCEv58o13bI=' 'sha256-ravkT6pjX4OYyN6ZBz9Odm7juH989hkQIl2Voz+souU=' 'sha256-aTGyGW/LkjBo9kl6q0LVvk9FNkGTFNwQnlWCjBWD9AE=' 'sha256-TR+phoCWgsXmqNg0SK2kaNEa4DLmqtG32ZohvoN6GIk=' 'sha256-N+NSp72ihQZ2RgGMfFlFRxSQsMPAc+vXBgS2UodDZqo=' 'sha256-h1XZEJpmfEl2v6KVcxAi7lGyiX4cSqXrioLuASmJvZM=' 'sha256-b2Z5HUZB0uIcbNdLvtUl3EkUdXzgW5nx0qmsTH1OJ78=' 'sha256-ZxBxxaedyywDMVYPKipv3T5EAQBjqiRRZJIr92vBOOg='; style-src 'unsafe-inline'; img-src 'self' data:; font-src data:; connect-src 'self' https://0.peerjs.com wss://0.peerjs.com https://runde.dartabend-runde.workers.dev; manifest-src 'self'; worker-src 'self'; base-uri 'none'; form-action 'none'"><meta name="referrer" content="no-referrer">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'sha256-V6DhvgpnuqeRPk+J63lK2gTDf3GE+bx/myJAVFpSfNg=' 'sha256-kiXfIm+Nhels8m06bczxfFR07xltardLVQBAE6ejlnM=' 'sha256-8xaF+CqoKI8oEP36LYa9jaJybwxqEZh8YOJllnTHMfs=' 'sha256-lmww0L59IRlK0HEGZVxPn4yeOEuydoPwkCEv58o13bI=' 'sha256-ravkT6pjX4OYyN6ZBz9Odm7juH989hkQIl2Voz+souU=' 'sha256-aTGyGW/LkjBo9kl6q0LVvk9FNkGTFNwQnlWCjBWD9AE=' 'sha256-TR+phoCWgsXmqNg0SK2kaNEa4DLmqtG32ZohvoN6GIk=' 'sha256-N+NSp72ihQZ2RgGMfFlFRxSQsMPAc+vXBgS2UodDZqo=' 'sha256-h1XZEJpmfEl2v6KVcxAi7lGyiX4cSqXrioLuASmJvZM=' 'sha256-5/NJD5p7gGyqNhTMkwrOqwJzzaCFzBZmjQqcNzFl0j0=' 'sha256-ZxBxxaedyywDMVYPKipv3T5EAQBjqiRRZJIr92vBOOg='; style-src 'unsafe-inline'; img-src 'self' data:; font-src data:; connect-src 'self' https://0.peerjs.com wss://0.peerjs.com https://runde.dartabend-runde.workers.dev; manifest-src 'self'; worker-src 'self'; base-uri 'none'; form-action 'none'"><meta name="referrer" content="no-referrer">
 <link rel="manifest" href="manifest.webmanifest"><link rel="icon" href="icon-192.png"><link rel="apple-touch-icon" href="icon-180.png">
 <meta name="apple-mobile-web-app-capable" content="yes"><meta name="apple-mobile-web-app-title" content="Dartabend"><meta name="theme-color" media="(prefers-color-scheme: light)" content="#eef0f6"><meta name="theme-color" media="(prefers-color-scheme: dark)" content="#0b0b10"><meta name="apple-mobile-web-app-status-bar-style" content="default">
 <style>
@@ -379,7 +379,7 @@ textarea{width:100%;height:170px;border:0;border-radius:20px;background:var(--fi
 /* ---------- Online ---------- */
 .code{font:700 min(15vw,72px)/1 var(--num);letter-spacing:.02em;text-align:center;border-radius:32px;padding:30px 10px;margin:22px 0 14px;-webkit-user-select:text;user-select:text}
 .qr{display:block;width:min(64vw,250px);height:auto;border-radius:20px;margin:14px auto}.steps{margin:12px 0 0;padding:0 6px 0 30px;color:var(--ink);font-size:17px;line-height:1.4}.steps li{margin-bottom:10px}
-.sheet.entry form{margin-top:14px}.home .joinrow{margin-top:18px}
+.roundsheet form{margin-top:14px}.home .joinrow{margin-top:18px}
 .code.small{font-size:min(7.5vw,32px);border-radius:22px;padding:22px 8px;margin:14px 0;background:var(--fill)}
 .join input,.roundcode input{text-transform:uppercase}.join input::placeholder,.roundcode input::placeholder{text-transform:none}
 .pad-l{margin-left:12px}
@@ -1975,7 +1975,7 @@ self.DART_API="https://runde.dartabend-runde.workers.dev";
   function mayPaste() { return !!(navigator.clipboard && navigator.clipboard.readText); }
   function login(text) {
     var paste = mayPaste();
-    h.ask('In der Runde mitmachen', [h.cancel()], { cls: 'entry', focus: paste ? '' : '#round',
+    h.ask('In der Runde mitmachen', [h.cancel()], { cls: 'roundsheet', focus: paste ? '' : '#round',
       text: text || (paste ? 'Kopiere die Nachricht mit der Einladung und tippe hier auf „Einladung einfügen“. Einen Code kannst du auch eintippen.' : 'Gib den Code aus deiner Einladung oder von deinem anderen Gerät ein.'),
       html: (paste ? '<div class="stack">' + h.btn('roundpaste', '', 'Einladung einfügen', 'primary') + '</div>' : '') +
         '<form class="field roundcode"><input id="round" name="n" maxlength="400" autocomplete="off" autocapitalize="characters" spellcheck="false" placeholder="Code" aria-label="Code"><button' + (paste ? '' : ' class="primary"') + '>Weiter</button></form>' });
@@ -2013,7 +2013,7 @@ self.DART_API="https://runde.dartabend-runde.workers.dev";
   }
   function who(text) {
     var l = invite.people;
-    h.ask('Wie heißt du?', [h.cancel()], { cls: 'entry', focus: l.length ? '' : '#round', text: text || (l.length ? 'Steht dein Name schon hier? Dann tippe ihn an.' : 'So sehen dich die anderen. Ein Spitzname reicht.'),
+    h.ask('Wie heißt du?', [h.cancel()], { cls: 'roundsheet', focus: l.length ? '' : '#round', text: text || (l.length ? 'Steht dein Name schon hier? Dann tippe ihn an.' : 'So sehen dich die anderen. Ein Spitzname reicht.'),
       html: (l.length ? '<div class="list pick">' + l.map(function (p) { return h.btn('roundclaim', p.id, '<span>' + h.esc(p.name) + '</span>' + h.ic('next'), 'cell'); }).join('') + '</div>' : '') +
         '<form class="field roundname"><input id="round" name="n" maxlength="20" autocomplete="off" autocapitalize="words" placeholder="' + (l.length ? 'Oder neuer Name' : 'Dein Name') + '" aria-label="Dein Name"><button class="primary">Mitmachen</button></form>' });
   }

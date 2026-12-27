@@ -47,7 +47,7 @@
   function mayPaste() { return !!(navigator.clipboard && navigator.clipboard.readText); }
   function login(text) {
     var paste = mayPaste();
-    h.ask('In der Runde mitmachen', [h.cancel()], { cls: 'entry', focus: paste ? '' : '#round',
+    h.ask('In der Runde mitmachen', [h.cancel()], { cls: 'roundsheet', focus: paste ? '' : '#round',
       text: text || (paste ? 'Kopiere die Nachricht mit der Einladung und tippe hier auf „Einladung einfügen“. Einen Code kannst du auch eintippen.' : 'Gib den Code aus deiner Einladung oder von deinem anderen Gerät ein.'),
       html: (paste ? '<div class="stack">' + h.btn('roundpaste', '', 'Einladung einfügen', 'primary') + '</div>' : '') +
         '<form class="field roundcode"><input id="round" name="n" maxlength="400" autocomplete="off" autocapitalize="characters" spellcheck="false" placeholder="Code" aria-label="Code"><button' + (paste ? '' : ' class="primary"') + '>Weiter</button></form>' });
@@ -85,7 +85,7 @@
   }
   function who(text) {
     var l = invite.people;
-    h.ask('Wie heißt du?', [h.cancel()], { cls: 'entry', focus: l.length ? '' : '#round', text: text || (l.length ? 'Steht dein Name schon hier? Dann tippe ihn an.' : 'So sehen dich die anderen. Ein Spitzname reicht.'),
+    h.ask('Wie heißt du?', [h.cancel()], { cls: 'roundsheet', focus: l.length ? '' : '#round', text: text || (l.length ? 'Steht dein Name schon hier? Dann tippe ihn an.' : 'So sehen dich die anderen. Ein Spitzname reicht.'),
       html: (l.length ? '<div class="list pick">' + l.map(function (p) { return h.btn('roundclaim', p.id, '<span>' + h.esc(p.name) + '</span>' + h.ic('next'), 'cell'); }).join('') + '</div>' : '') +
         '<form class="field roundname"><input id="round" name="n" maxlength="20" autocomplete="off" autocapitalize="words" placeholder="' + (l.length ? 'Oder neuer Name' : 'Dein Name') + '" aria-label="Dein Name"><button class="primary">Mitmachen</button></form>' });
   }
