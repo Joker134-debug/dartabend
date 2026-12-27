@@ -81,6 +81,6 @@ test('iPhone: Einladung in Safari kopieren und in der App auf dem Home-Bildschir
   const link = await s.evaluate(() => window.clip); a.match(link, /#runde=SAFARI22$/); await s.t('Verstanden'); a.equal(await s.getByText('In der Runde mitmachen').count(), 0, 'in Safari nicht auf der Startseite');
   const h = await device(390, 844, '', phone(true, null)); await h.shot('app_start'); await h.t('In der Runde mitmachen'); await h.shot('app_mitmachen'); await h.t('Einladung einfügen'); await h.see('wurde nicht erlaubt');
   await h.evaluate(() => { window.clip = 'Hallo'; }); await h.t('Einladung einfügen'); await h.see('keine Einladung dabei');
-  await h.evaluate(t => { window.clip = 'Komm in unsere Dart-Runde! Tippe auf den Link: ' + t + '\nBis Freitag'; }, link); await h.t('Einladung einfügen'); await h.fill('#round', 'Dana'); await h.t('Mitmachen'); await h.start();
+  await h.evaluate(t => { window.clip = 'Komm in unsere Dart-Runde! Tippe auf den Link: ' + t + '\nBis Freitag'; }, link); await h.t('Einladung einfügen'); await h.fill('#round', 'Dana'); a.equal(await h.locator('#round').evaluate(e => getComputedStyle(e).textTransform), 'none'); await h.t('Mitmachen'); await h.start();
   a.equal(await h.getByText('In der Runde mitmachen').count(), 0, 'nach dem Anmelden weg'); a.deepEqual([...s.errs, ...h.errs], []);
 });
