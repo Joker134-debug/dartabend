@@ -22,14 +22,16 @@ async function open(url, voice = true) {
   p.last = () => p.evaluate(() => Voice.last);
   await p.t('Spieler hinzufügen'); for (const n of ['Florian', 'Xaver']) { await p.fill('#newname', n); await p.t('Hinzufügen'); } await p.t('Fertig');
   if (voice) { await p.t('Einstellungen'); await p.getByRole('switch', { name: 'Punkte ansagen' }).click(); a.deepEqual(await p.last(), ['hello.0']); await p.t('Spielen'); }
+  await p.evaluate(() => { Math.random = () => 0; });
   await p.t('301'); await p.t('Spiel starten');
   return p;
 }
 for (const [name, url] of [['Einzeldatei', () => 'file://' + path.join(root, 'dist/Dartabend.html')], ['Web', () => base]]) test('Ansage und Spruch: ' + name, async () => {
   const p = await open(url());
-  await p.sum(180); a.match((await p.last()).join(), /^s180\.\d$/);
-  await p.sum(60); a.deepEqual(await p.last(), ['p60', '@florian', 'n121']);
-  await p.sum(101); a.deepEqual(await p.last(), ['p101']);
+  a.match((await p.last()).join(), /^start\.\d$/);
+  await p.sum(180); a.deepEqual(await p.last(), ['p180', 'c180.0']); await p.getByText('Alter Schwede').waitFor();
+  await p.sum(60); a.deepEqual(await p.last(), ['p60', 'n60.0', '@florian', 'n121']);
+  await p.sum(101); a.deepEqual(await p.last(), ['p101', 'ton.0']);
   await p.sum(41); a.deepEqual(await p.last(), ['p41', '@florian', 'q10.0']);
   await p.getByText('Mach mir den Littler!').waitFor(); await p.shot('littler');
   /* Die Aufnahmen laufen wirklich: Dekodieren klappt für alle */
@@ -45,10 +47,21 @@ test('Ohne Ansage kommt der Spruch nur als Text, abgeschaltet gar nicht', async 
   await p.sum(180); await p.sum(60); await p.sum(101); await p.sum(41);
   await p.getByText('Mach mir den Littler!').waitFor(); a.equal(await p.last(), null);
   const q = await open(base, false);
-  await q.t('Menü'); await q.t('Zur Startseite'); await q.t('Einstellungen'); await q.getByRole('switch', { name: 'Sprüche bei Doppeln' }).click();
+  await q.t('Menü'); await q.t('Zur Startseite'); await q.t('Einstellungen'); await q.getByRole('switch', { name: 'Sprüche' }).click();
   await q.t('Spielen'); await q.locator(".resume").click();
   await q.sum(180); await q.sum(60); await q.sum(101); await q.sum(41);
-  a.equal(await q.getByText('Littler').count(), 0);
+  a.equal(await q.getByText('Littler').count(), 0); a.equal(await q.locator('.toast').count(), 0);
+  await q.t('Rückgängig'); a.equal(await q.locator('.toast').count(), 0);
+});
+test('Lange Pause: zweimal nachfragen, dann Ruhe', async () => {
+  const c = await b.newContext({ reducedMotion: 'reduce', viewport: { width: 390, height: 844 } }), p = await c.newPage(); p.setDefaultTimeout(5000);
+  await p.clock.install(); await p.goto(base); p.t = t => p.getByRole('button', { name: t, exact: true }).click();
+  await p.t('Spieler hinzufügen'); await p.fill('#newname', 'Ben'); await p.t('Hinzufügen'); await p.t('Fertig'); await p.t('Spiel starten');
+  await p.clock.runFor(6000); a.equal(await p.locator('.toast').count(), 0);
+  await p.clock.runFor(85000); a.equal(await p.locator('.toast').count(), 1);
+  await p.clock.runFor(10000); a.equal(await p.locator('.toast').count(), 0);
+  await p.clock.runFor(171000); a.equal(await p.locator('.toast').count(), 1);
+  await p.clock.runFor(10000); await p.clock.runFor(900000); a.equal(await p.locator('.toast').count(), 0);
 });
 test('Aufnahmen bleiben offline nutzbar', async () => {
   const p = await open(base);

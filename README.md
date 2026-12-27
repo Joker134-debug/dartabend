@@ -30,8 +30,8 @@ Bauen: `node tools/build.js` (nur Node nötig). Testen: `npm i`, `npm test`, `CH
 - Spiele gegen den Computer zählen für Average und Bestwerte, nicht für die Siege in der Rangliste.
 
 ## Sprachausgabe
-- Alle Texte stehen in `src/voice.js`: `QUIPS` (Sprüche je Doppel), `LINES` (Ansagen mit mehreren Fassungen), `NAMES` (Vornamen, die angesagt werden). Nach jeder Änderung dort oder an den Dartbots `python tools/stimme.py MODELLORDNER` laufen lassen (rund fünf Minuten), dann bauen. `test/voice.test.js` merkt, wenn Aufnahmen fehlen.
-- Die Stimme kommt aus dem freien Modell Supertonic 3 (OpenRAIL-M) und ist keine nachgeahmte Person. Der Hinweis „computererzeugt“ in den Einstellungen ist Pflicht der Lizenz.
+- Alle Texte stehen in `src/voice.js`: `QUIPS` (Sprüche je Doppel), `LINES` (Sprüche je Spielsituation), `react()` (welche Situation ist da), `ODDS` (wie oft), `NAMES` (Vornamen, die angesagt werden). Nach jeder Änderung dort oder an den Dartbots `python tools/stimme.py MODELLORDNER` laufen lassen (rund eine Minute), dann bauen. `test/voice.test.js` merkt, wenn Aufnahmen fehlen.
+- Die Stimme ist Thorsten-Voice „emotional“ (Aufnahmen CC0, vom Sprecher selbst freigegeben) als Piper-Modell, je Ansage amüsiert, überrascht, genervt oder neutral (`MOOD`). Das Grundmodell wurde mit englischen Lessac-Aufnahmen vortrainiert: vor einer bezahlten Fassung deren Bedingungen prüfen. Neue Aufnahmen immer gegenhören: „Triple 5“ klang wie ein Schimpfwort, deshalb sagt die Stimme „Dreifach 5“.
 - Im Web liegen die Aufnahmen in `docs/ansage-….bin`, geladen erst bei eingeschalteter Ansage und danach offline verfügbar. In `dist/Dartabend.html` sind sie eingebettet.
 - In den Sprüchen stehen echte Spielernamen: vor einer bezahlten Fassung entfernen oder erlauben lassen.
 

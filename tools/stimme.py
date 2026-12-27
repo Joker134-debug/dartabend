@@ -1,10 +1,11 @@
 """Nimmt alle Ansagen aus src/voice.js auf und packt sie nach src/stimme/ (stimme.bin: MP3-Stücke hintereinander, index.json: Anfang und Länge).
 
-Stimme: Supertonic 3 von Supertone, mitgelieferte Stimme Nummer VOICE, computererzeugt, kein echter Mensch nachgeahmt.
-Lizenz OpenRAIL-M: Ergebnisse dürfen frei verwendet werden, die App muss sie als computererzeugt kennzeichnen (steht in den Einstellungen).
+Stimme: Thorsten-Voice "emotional" als Piper-Modell. Thorsten Müller hat seine Aufnahmen selbst dafür freigegeben (CC0).
+Das Grundmodell, auf dem Piper aufbaut, wurde mit englischen Lessac-Aufnahmen vortrainiert: vor einer bezahlten Fassung deren Bedingungen prüfen.
+Die App weist in den Einstellungen darauf hin, dass die Stimme computererzeugt ist.
 
 Einmalig: pip install "sherpa-onnx<2" numpy scipy, dazu ffmpeg und das Modell
-https://github.com/k2-fsa/sherpa-onnx/releases/download/tts-models/sherpa-onnx-supertonic-3-tts-int8-2026-05-11.tar.bz2
+https://github.com/k2-fsa/sherpa-onnx/releases/download/tts-models/vits-piper-de_DE-thorsten_emotional-medium.tar.bz2
 Aufruf: python tools/stimme.py ORDNER_DES_MODELLS [ORDNER_FUER_WAV]
 Nur einen Teil neu aufnehmen: ONLY='^q10|^@flo$' davor setzen (Muster für die Schlüssel). Fehlende kommen immer dazu, der Rest bleibt.
 """
@@ -16,7 +17,11 @@ from scipy.signal import butter, sosfilt
 ROOT = os.path.join(os.path.dirname(os.path.abspath(__file__)), '..')
 MODEL = sys.argv[1]
 WAV = sys.argv[2] if len(sys.argv) > 2 else None
-VOICE, STEPS, RATE = int(os.environ.get('VOICE', 9)), 16, 24000
+RATE, SPEED = 22050, float(os.environ.get('SPEED', 1.0))
+# Gefühl je Ansage: Nummern der Sprecher im Modell. Was hier fehlt, klingt amüsiert.
+AMUSED, ANGRY, NEUTRAL, SURPRISED = 0, 1, 4, 6
+MOOD = {ANGRY: 'bust bust2 idle xbust botwin', SURPRISED: 'c180 top bigout pass hermgood hermwin'}
+MOOD = {k: m for m, ks in MOOD.items() for k in ks.split()}
 
 ONES = 'null ein zwei drei vier fünf sechs sieben acht neun zehn elf zwölf dreizehn vierzehn fünfzehn sechzehn siebzehn achtzehn neunzehn'.split()
 TENS = ' zehn zwanzig dreißig vierzig fünfzig sechzig siebzig achtzig neunzig'.split(' ')
@@ -39,29 +44,28 @@ def spoken(text):
 
 # Aussprache, wo die Stimme sonst danebenliegt. Alle Aufnahmen vor dem Veröffentlichen anhören oder mit einer Spracherkennung gegenprüfen:
 # "Hier trifft Littler" klang zum Beispiel wie ein ganz anderer Name.
-SAY = {'Sir': 'Sör', 'Madhouse': 'Mädhaus', 'Welcome': 'Wellkam', 'welcome': 'wellkam', 'Irrenhaus': 'Irren-Haus', 'van Veen': 'van Fehn', 'Bullseye': 'Bullsai', 'Checkout': 'Tscheckaut', 'Gian': 'Dschian',
-       'Georg': 'Gé-org', 'Marcel': 'Marßell', 'Louis': 'Luis', 'Sophie': 'Sofie', 'Theo': 'Teo',
-       'einhundertacht': 'einhundert-acht', 'einhundertzehn': 'einhundert-zehn', 'einhundertelf': 'einhundert-elf'}
+SAY = {'Triple': 'Trippel', 'Madhouse': 'Mädhaus', 'Welcome': 'Wellkam', 'welcome': 'wellkam', 'van Veen': 'van Fehn', 'Bullseye': 'Bullsai', 'Bull': 'Bullsai',
+       'Checkout': 'Tscheckaut', 'Gian': 'Dschian', 'High Noon': 'Hai Nuhn', 'High Five': 'Hai Faif', 'Tops': 'Tobbs', 'Game on': 'Gäim onn', 'Ally Pally': 'Älli Pälli',
+       'Rene': 'René', 'Marc': 'Mark', 'Mike': 'Maik', 'Louis': 'Luis', 'Yannick': 'Jannik', 'Volker': 'Folker', 'Uwe': 'Uhwe', 'Sven': 'Swen', 'Jana': 'Jahna', 'Alex': 'Alleks'}
 
 
 def start():
     global tts, so
     import sherpa_onnx as so
     f = lambda n: os.path.join(MODEL, n)
-    tts = so.OfflineTts(so.OfflineTtsConfig(model=so.OfflineTtsModelConfig(num_threads=1, supertonic=so.OfflineTtsSupertonicModelConfig(
-        duration_predictor=f('duration_predictor.int8.onnx'), text_encoder=f('text_encoder.int8.onnx'), vector_estimator=f('vector_estimator.int8.onnx'),
-        vocoder=f('vocoder.int8.onnx'), tts_json=f('tts.json'), unicode_indexer=f('unicode_indexer.bin'), voice_style=f('voice.bin')))))
+    tts = so.OfflineTts(so.OfflineTtsConfig(model=so.OfflineTtsModelConfig(num_threads=1, vits=so.OfflineTtsVitsModelConfig(
+        model=f('de_DE-thorsten_emotional-medium.onnx'), tokens=f('tokens.txt'), data_dir=f('espeak-ng-data')))))
 
 
 def polish(x, sr):
-    """Stille abschneiden, dann der Klang: klare Höhen, sehr kurzer Raum und eine leise Verdopplung wie aus einem Lautsprecher im Zimmer."""
-    loud = np.flatnonzero(np.abs(x) > .012 * np.abs(x).max())
-    x = x[max(0, loud[0] - int(.015 * sr)):loud[-1] + int(.05 * sr)]
+    """Stille abschneiden, dann der Klang: klare Höhen und ein Hauch Raum."""
+    loud = np.flatnonzero(np.abs(x) > .006 * np.abs(x).max())
+    x = x[max(0, loud[0] - int(.06 * sr)):loud[-1] + int(.05 * sr)]
     x = sosfilt(butter(2, 85, 'high', fs=sr, output='sos'), x)
     x = x + .35 * sosfilt(butter(2, [2500, 7000], 'band', fs=sr, output='sos'), x)
     y = np.concatenate([x, np.zeros(int(.16 * sr))])
     wet = sosfilt(butter(2, [400, 5000], 'band', fs=sr, output='sos'), y)
-    for ms, g in ((13, .20), (29, .13), (47, .09), (71, .06), (103, .035)):
+    for ms, g in ((23, .08), (41, .05), (67, .03)):
         d = int(ms * sr / 1000)
         y[d:] += g * wet[:-d]
     active = np.abs(x) > .05 * np.abs(x).max()
@@ -74,14 +78,13 @@ def polish(x, sr):
 
 def record(job):
     key, text = job
-    g = so.GenerationConfig()
-    g.sid, g.num_steps, g.speed, g.extra = VOICE, STEPS, 1.0, {'lang': 'de'}
-    r = tts.generate(spoken(text), g)
+    mood = NEUTRAL if key[0] == '@' else MOOD.get(key.split('.')[0], AMUSED)  # Namen einzeln sind neutral am deutlichsten
+    r = tts.generate(spoken(text), sid=mood, speed=SPEED * (.88 if mood == NEUTRAL else 1))
     pcm = (polish(np.array(r.samples), r.sample_rate) * 32767).clip(-32768, 32767).astype('<i2').tobytes()
     src = ['ffmpeg', '-v', 'error', '-f', 's16le', '-ar', str(r.sample_rate), '-ac', '1', '-i', '-', '-ar', str(RATE)]
     if WAV:
         subprocess.run(src + ['-y', os.path.join(WAV, key + '.wav')], input=pcm, check=True)
-    return key, subprocess.run(src + ['-c:a', 'libmp3lame', '-b:a', '40k', '-map_metadata', '-1', '-id3v2_version', '0', '-write_xing', '0', '-f', 'mp3', '-'], input=pcm, check=True, capture_output=True).stdout
+    return key, subprocess.run(src + ['-c:a', 'libmp3lame', '-b:a', '32k', '-map_metadata', '-1', '-id3v2_version', '0', '-write_xing', '0', '-f', 'mp3', '-'], input=pcm, check=True, capture_output=True).stdout
 
 
 if __name__ == '__main__':
