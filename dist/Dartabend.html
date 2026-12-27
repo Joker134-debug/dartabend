@@ -439,7 +439,8 @@ textarea{width:100%;height:170px;border:0;border-radius:20px;background:var(--fi
 /* ---------- Startseite, Dartabend und Teilen ---------- */
 .fold small{margin-left:auto}.fold .ic{transition:transform .2s}.fold.open .ic{transform:rotate(180deg)}
 .lead{font-size:19px;color:var(--soft);margin-top:14px}
-.small-board{width:min(76vw,44vh);height:min(76vw,44vh);margin:26px auto}
+.small-board{width:76vw;max-width:440px;height:calc(100vh - 600px - env(safe-area-inset-top) - env(safe-area-inset-bottom));max-height:min(76vw,440px);margin:20px auto}
+@media(max-height:740px){.small-board{display:none}}
 .first{margin:24px 0}
 .ranges{margin-top:18px}
 .night{margin-top:18px}

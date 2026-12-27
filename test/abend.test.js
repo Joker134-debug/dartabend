@@ -38,3 +38,13 @@ test('Bild geht an das Teilen-Menü', async () => {
   await p.t('Als Bild teilen'); await p.waitForFunction(() => window.shared);
   const s = await p.evaluate(() => window.shared); a.equal(s[0], 'image/png'); a.ok(s[1] > 20000); a.equal(await p.locator('.shot').count(), 0); a.deepEqual(p.errs, []);
 });
+
+for (const [w, h] of [[320, 568], [375, 667], [390, 760], [390, 844], [430, 932], [810, 1080], [1080, 810]]) test('Erster Start in der App: Einladung ohne Scrollen erreichbar ' + w + 'x' + h, async () => {
+  const c = await b.newContext({ viewport: { width: w, height: h } }), p = await c.newPage(); p.setDefaultTimeout(6000);
+  await p.addInitScript(() => Object.defineProperty(navigator, 'standalone', { value: true }));
+  await p.goto('file://' + path.join(__dirname, '../dist/Dartabend.html'));
+  const row = p.getByRole('button', { name: /In der Runde mitmachen/ }); await row.waitFor(); await p.waitForTimeout(400);
+  const r = await row.boundingBox(), t = await p.locator('.tabs').boundingBox();
+  a.ok(r.y + r.height <= t.y, 'Zeile endet bei ' + (r.y + r.height) + ', Leiste beginnt bei ' + t.y);
+  if (process.env.SHOTS) await p.screenshot({ path: path.join(process.env.SHOTS, 'first_' + w + '_' + h + '.png') });
+});
