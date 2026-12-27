@@ -12,8 +12,8 @@
     return 'M' + pt(r0, a0) + 'L' + pt(r1, a0) + 'A' + r1 + ' ' + r1 + ' 0 0 1 ' + pt(r1, a1) +
       'L' + pt(r0, a1) + 'A' + r0 + ' ' + r0 + ' 0 0 0 ' + pt(r0, a0) + 'Z';
   }
-  var DEFS = '<defs><radialGradient id="b-light" cx="38%" cy="26%" r="85%"><stop offset="0" stop-color="#fff" stop-opacity=".2"/><stop offset=".45" stop-color="#fff" stop-opacity="0"/><stop offset="1" stop-color="#000" stop-opacity=".42"/></radialGradient>' +
-    '<linearGradient id="b-metal" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#f4f4ee"/><stop offset=".5" stop-color="#9a9c97"/><stop offset="1" stop-color="#4c4f4c"/></linearGradient></defs>';
+  var DEFS = '<defs><linearGradient id="b-light" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#fff" stop-opacity=".22"/><stop offset=".5" stop-color="#fff" stop-opacity="0"/><stop offset="1" stop-color="#000" stop-opacity=".14"/></linearGradient>' +
+    '<linearGradient id="b-metal" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#fff"/><stop offset=".5" stop-color="#b9bcc4"/><stop offset="1" stop-color="#6d7078"/></linearGradient></defs>';
 
   /* Steckender Pfeil, Spitze bei 0/0, für die Schmuckscheibe */
   function dart(x, y, turn, color) {
@@ -43,7 +43,7 @@
     (hits || []).forEach(function (p, i) {
       h += '<g class="b-hit" transform="translate(' + p.x + ' ' + p.y + ')"><circle r="10"/><text dy=".35em">' + (i + 1) + '</text></g>';
     });
-    if (!active) h += dart(-9, -101, 124, '#c9261f') + dart(1, -95, 98, '#e8b93a') + dart(8, -102, 72, '#2f7fd0');
+    if (!active) h += dart(-9, -101, 124, '#ff375f') + dart(1, -95, 98, '#ff9f0a') + dart(8, -102, 72, '#0a7dff');
     return h + '</svg>';
   }
   root.Board = { svg: svg };

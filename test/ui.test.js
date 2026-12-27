@@ -6,8 +6,8 @@ const sizes = { laptop: [1366, 768], ipad_quer: [1024, 768], ipad_hoch: [768, 10
 let b;
 test.before(async () => { b = await chromium.launch({ executablePath: process.env.CHROME }); });
 test.after(() => b.close());
-async function open(size, url, motion = 'reduce') {
-  const c = await b.newContext({ reducedMotion: motion, viewport: { width: size[0], height: size[1] } }), p = await c.newPage();
+async function open(size, url, motion = 'reduce', scheme = 'dark') {
+  const c = await b.newContext({ colorScheme: scheme, reducedMotion: motion, viewport: { width: size[0], height: size[1] } }), p = await c.newPage();
   p.setDefaultTimeout(5000); p.errs = []; p.on('pageerror', e => p.errs.push(e.message));
   await p.goto(url || 'file://' + path.join(dist, 'Dartabend.html'));
   p.t = t => p.getByRole('button', { name: t, exact: true }).click();
@@ -23,10 +23,10 @@ async function open(size, url, motion = 'reduce') {
   }), [], n);
   return p;
 }
-async function players(p, names) { for (const n of names) { await p.fill('#newname', n); await p.t('Hinzufügen'); } }
+async function players(p, names) { await p.t('Spieler hinzufügen'); for (const n of names) { await p.fill('#newname', n); await p.t('Hinzufügen'); } await p.t('Fertig'); }
 
 for (const [name, size] of Object.entries(sizes)) test('Ganzes Spiel: ' + name, async () => {
-  const p = await open(size);
+  const p = await open(size, undefined, 'reduce', /ipad|klein/.test(name) ? 'light' : 'dark');
   await players(p, ['Alexandra', 'Maximilian']);
   await p.locator('[data-a=dec][data-v=legs]').click();
   await p.fits('Start'); await p.shot(name + '_start');
@@ -55,10 +55,10 @@ for (const [name, size] of Object.entries(sizes)) test('Cricket und viele Spiele
   for (const d of ['T20', 'T20', 'S19', 'D18', 'S25', 'M', 'T19']) await p.d(d);
   await p.fits('Cricket'); await p.shot(name + '_cricket');
   a.equal(await p.locator('.cricket .left').first().textContent(), '79');
-  await p.t('Menü'); await p.t('Zur Startseite, Spiel bleibt gespeichert');
+  await p.t('Menü'); await p.t('Zur Startseite');
   await players(p, ['Cem', 'Dora']); await p.t('501'); await p.t('Spiel starten'); await p.t('Verwerfen und neu starten');
   if (size[1] > 500) await p.fits('4 Spieler'); await p.shot(name + '_4');
-  await p.t('Menü'); await p.t('Zur Startseite, Spiel bleibt gespeichert');
+  await p.t('Menü'); await p.t('Zur Startseite');
   await players(p, ['Emil', 'Fine', 'Gus', 'Hanna']); await p.t('Spiel starten'); await p.t('Verwerfen und neu starten');
   await p.shot(name + '_8'); if (size[0] >= 768 && size[1] > 500) await p.fits('8 Spieler');
   a.deepEqual(p.errs, []);
@@ -73,8 +73,8 @@ test('Tastatur, Doppelabfrage, Fehler, Namen als Text', async () => {
   await p.keyboard.type('20'); await p.keyboard.press('Enter'); await p.getByText('Wie viele Pfeile gingen').waitFor();
   await p.shot('dialog'); await p.keyboard.press('2');
   await p.keyboard.type('60'); await p.keyboard.press('Enter');
-  if (await p.locator('.dialog').count()) await p.keyboard.press('0');
-  await p.t('Rest 20 ausgemacht'); await p.t('2. Pfeil'); await p.locator('.dialog button').first().click();
+  if (await p.locator('.sheet').count()) await p.keyboard.press('0');
+  await p.t('Rest 20 ausgemacht'); await p.t('2. Pfeil'); await p.locator('.sheet button').first().click();
   a.match(await p.locator('.toast').textContent(), /Finish 20/);
   await p.keyboard.press('Control+z'); a.equal(await p.locator('.card.on .left').textContent(), '20');
   a.equal(await p.locator('img').count(), 0); a.deepEqual(p.errs, []);
@@ -85,11 +85,11 @@ test('Daten von einem Gerät auf das andere', async () => {
   await players(p, ['Anna']); await p.t('Spiel starten');
   await p.t('Tasten');
   for (let l = 0; l < 2; l++) for (const [m, n] of [...Array(7).fill(['Triple', 'T20']), ['Triple', 'T19'], ['Double', 'D12']]) { await p.t(m); await p.t(n); }
-  await p.t('Fertig'); await p.t('Statistik'); await p.t('Daten kopieren');
+  await p.t('Fertig'); await p.t('Einstellungen'); await p.t('Daten kopieren');
   const txt = await p.inputValue('#data');
-  await players(q, ['anna']); await q.t('Statistik');
+  await players(q, ['anna']); await q.t('Einstellungen');
   for (const want of ['1 Spiel übernommen', '0 Spiele übernommen']) { await q.t('Daten einfügen'); await q.fill('#data', txt); await q.t('Übernehmen'); await q.getByText(want).waitFor(); await q.t('OK'); }
-  a.equal(await q.locator('.rank tbody tr').count(), 1);
+  await q.t('Statistik'); a.equal(await q.locator('.rank .cell').count(), 1); await q.t('Einstellungen');
   await q.t('Daten einfügen'); await q.fill('#data', '{kaputt'); await q.t('Übernehmen'); await q.getByText('nicht geklappt').waitFor();
   a.deepEqual([...p.errs, ...q.errs], []);
 });
@@ -116,7 +116,7 @@ test('Mit Animationen: Rest zählt herunter, Treffer erscheinen, 180 und Sieg', 
   await p.waitForFunction(() => document.querySelector('.card.on .left').textContent === '41');
   await p.t('Rückgängig'); a.equal(await p.locator('.b-hit').count(), 1);
   await p.t('Rückgängig'); await p.t('Summe'); await p.t('Rest 121 ausgemacht');
-  if (await p.locator('.dialog').count()) await p.locator('.dialog button').first().click();
+  if (await p.locator('.sheet').count()) await p.locator('.sheet button').first().click();
   await p.getByText('Sieg für').waitFor(); await p.waitForTimeout(900); await p.shot('laptop_sieg');
   a.deepEqual(p.errs, []);
 });
@@ -130,4 +130,19 @@ test('Eingeschleustes Skript läuft nicht, Daten gehen nicht an fremde Server', 
     return { blocked: await Promise.race([blocked, new Promise(ok => setTimeout(ok, 1500, false))]), boese: !!window.boese };
   });
   a.deepEqual(r, { blocked: true, boese: false });
+});
+
+test('Einfache Fassung für ältere iPads, Einstellungen, Spielerseite', async () => {
+  const p = await open(sizes.ipad_quer, undefined, 'reduce', 'light');
+  await p.evaluate(() => document.documentElement.classList.add('lite'));
+  await players(p, ['Anna', 'Ben']); await p.shot('lite_start'); await p.locator('[data-a=dec][data-v=legs]').click(); await p.t('301'); await p.t('Spiel starten');
+  for (const n of ['180', '60']) await p.t(n);
+  await p.fits('lite'); await p.shot('lite_spiel'); await p.t('Menü'); await p.shot('lite_menue'); await p.t('Weiterspielen');
+  await p.t('Rest 121 ausgemacht'); if (await p.locator('.sheet').count()) await p.locator('.sheet button').first().click();
+  await p.t('Fertig'); await p.t('Einstellungen'); await p.t('Dunkel'); await p.getByRole('switch', { name: 'Punkte ansagen' }).click();
+  a.equal(await p.getByRole('switch', { name: 'Punkte ansagen' }).getAttribute('aria-checked'), 'true');
+  a.equal(await p.evaluate(() => getComputedStyle(document.body).color), 'rgb(255, 255, 255)'); await p.shot('lite_einstellungen');
+  await p.t('Statistik'); await p.locator('.rank .cell').first().click(); await p.fits('Spieler'); await p.shot('lite_spieler');
+  await p.fill('#rename', 'Anni'); await p.t('Umbenennen'); await p.t('Zurück'); a.match(await p.locator('.rank').textContent(), /Anni/);
+  a.deepEqual(p.errs, []);
 });

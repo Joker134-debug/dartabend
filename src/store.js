@@ -6,7 +6,7 @@
   function fresh() {
     return { v: 1, players: [], picked: [], current: null, history: [],
       setup: { game: 'x01', start: 501, in: 'single', out: 'double', variant: 'standard', legs: 2, sets: 1 },
-      settings: { input: 'sum', askDoubles: true, voice: false } };
+      settings: { input: 'sum', askDoubles: true, voice: false, theme: 'auto' } };
   }
 
   function uid() {
@@ -81,7 +81,7 @@
     d.current = cleanCurrent(raw.current);
     d.setup = pickValid(base.setup, raw.setup, { game: among(['x01', 'cricket']), start: among([301, 501, 701]), in: among(['single', 'double']),
       out: among(['single', 'double', 'master']), variant: among(['standard', 'cutthroat']), legs: upTo15, sets: upTo15 });
-    d.settings = pickValid(base.settings, raw.settings, { input: among(['sum', 'keys', 'board']), askDoubles: among([true, false]), voice: among([true, false]) });
+    d.settings = pickValid(base.settings, raw.settings, { input: among(['sum', 'keys', 'board']), askDoubles: among([true, false]), voice: among([true, false]), theme: among(['auto', 'light', 'dark']) });
     return d;
   }
 

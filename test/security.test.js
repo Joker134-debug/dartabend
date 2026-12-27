@@ -48,16 +48,16 @@ test('Zu große Sicherung wird abgelehnt', () => {
 
 test('Kaputter Speicher: App startet, Brauchbares bleibt, Original liegt als Kopie da', () => {
   const good = { ...match(), winner: 0, stats: [{ hs: X, pts: 40 }, {}] };
-  const { S, mem } = app({ v: 1, players: [...P, null], picked: ['weg', 'p2', 'p2'], history: [good, {}], current: { id: 'c', cfg: cfg(), events: ['ZZZ'] }, setup: { legs: X, start: 301 }, settings: { input: X, voice: true } });
+  const { S, mem } = app({ v: 1, players: [...P, null], picked: ['weg', 'p2', 'p2'], history: [good, {}], current: { id: 'c', cfg: cfg(), events: ['ZZZ'] }, setup: { legs: X, start: 301 }, settings: { input: X, voice: true, theme: X } });
   const before = mem['dart.v1'], d = S.load();
   a.equal(d.players.length, 2); a.equal(d.history.length, 1); a.deepEqual(plain(d.picked), ['p2']); a.equal(d.current, null);
-  a.equal(d.setup.legs, 2); a.equal(d.setup.start, 301); a.equal(d.settings.input, 'sum'); a.equal(d.settings.voice, true);
+  a.equal(d.setup.legs, 2); a.equal(d.setup.start, 301); a.equal(d.settings.input, 'sum'); a.equal(d.settings.theme, 'auto'); a.equal(d.settings.voice, true);
   a.equal(d.history[0].stats[0].hs, 0); a.equal(d.history[0].stats[0].pts, 40); a.equal(mem['dart.v1.defekt'], before);
   for (const s of ['{kaputt', 'null', '[]', '{"v":1,"players":null}']) a.deepEqual(plain(app(s).S.load().players), []);
 });
 
 test('Heiler Speicher wird unverändert geladen, ohne Kopie', () => {
   const x = { v: 1, players: P.map(p => ({ ...p, hidden: false })), picked: ['p1'], current: { id: 'c', at: 9, cfg: cfg({ start: 501 }), events: ['#60', 'T20'] }, history: [],
-    setup: { game: 'cricket', start: 701, in: 'double', out: 'master', variant: 'cutthroat', legs: 3, sets: 2 }, settings: { input: 'board', askDoubles: false, voice: true } };
+    setup: { game: 'cricket', start: 701, in: 'double', out: 'master', variant: 'cutthroat', legs: 3, sets: 2 }, settings: { input: 'board', askDoubles: false, voice: true, theme: 'dark' } };
   const { S, mem } = app(x); a.deepEqual(plain(S.load()), x); a.equal(mem['dart.v1.defekt'], undefined);
 });
