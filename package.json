@@ -1,0 +1,23 @@
+{
+  "name": "dart",
+  "version": "1.0.0",
+  "description": "",
+  "main": "index.js",
+  "directories": {
+    "test": "test"
+  },
+  "scripts": {
+    "test": "node --test test/engine.test.js",
+    "build": "node tools/build.js",
+    "test:ui": "node --test test/ui.test.js"
+  },
+  "keywords": [],
+  "author": "",
+  "license": "ISC",
+  "devDependencies": {
+    "@fontsource/barlow": "^6.0.1",
+    "@fontsource/barlow-condensed": "^6.0.1",
+    "acorn": "^8.19.2",
+    "playwright-core": "^1.66.1"
+  }
+}
