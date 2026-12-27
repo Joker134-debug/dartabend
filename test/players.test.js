@@ -3,7 +3,7 @@ const test = require('node:test'), a = require('node:assert/strict'), fs = requi
 function app(stored) {
   const mem = stored ? { 'dart.v1': JSON.stringify(stored) } : {}, w = { localStorage: { getItem: k => k in mem ? mem[k] : null, setItem: (k, v) => { mem[k] = String(v); } } };
   w.self = w; vm.createContext(w);
-  for (const f of ['engine', 'bot', 'store']) vm.runInContext(fs.readFileSync(path.join(__dirname, '../src', f + '.js'), 'utf8'), w);
+  for (const f of ['engine', 'bot', 'practice', 'store']) vm.runInContext(fs.readFileSync(path.join(__dirname, '../src', f + '.js'), 'utf8'), w);
   return w.Store;
 }
 const P = (...n) => n.map(x => ({ id: x.toLowerCase().replace(/\W/g, ''), name: x }));

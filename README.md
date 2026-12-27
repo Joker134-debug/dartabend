@@ -4,6 +4,7 @@ Dart-Zähler für Laptop, iPad (ab iPadOS 15) und iPhone. Eine Web-App ohne Fram
 
 - `src/engine.js` Spielregeln, Checkout-Wege, Statistik. Ohne Oberfläche, läuft auch in Node.
 - `src/bot.js` Computergegner: Zielwahl und Streuung. Die Gegner stehen in `FUN` und `TOP`. Kennungen beginnen mit `bot-`, sind für Menschen gesperrt und dürfen sich nie ändern, weil gespeicherte Spiele daran hängen. Rangliste und Averages in `TOP` ab und zu nachziehen, samt `TOP_DATE`. Echte Namen vor einer bezahlten Fassung entfernen oder erlauben lassen.
+- `src/practice.js` Trainingsspiele Around the Clock und Hit the Target: Regeln, Zufallsziele, Bestwert-Schlüssel. Ohne Oberfläche.
 - `src/store.js` Speicherung auf dem Gerät, Export und Import.
 - `src/net.js` Online-Spiel: Raum, Übertragung, Prüfung fremder Nachrichten. Ohne Oberfläche.
 - `src/board.js`, `src/app.js`, `src/style.css` Oberfläche.
@@ -22,6 +23,11 @@ Bauen: `node tools/build.js` (nur Node nötig). Testen: `npm i`, `npm test`, `CH
 - `db.tour` hält Spieler, Regeln und Paarungen (jeder gegen jeden). Ein Spiel gehört über seine Kennung dazu und wird in `archive()` eingetragen.
 - Bildschirmfüllende Einblendungen (180, Madhouse bei 2 Rest) laufen über `splash()` neben `#app`, damit sie das Neuzeichnen überstehen.
 - Spiele gegen den Computer zählen für Average und Bestwerte, nicht für die Siege in der Rangliste.
+
+## Practice
+- `db.practice` hält Auswahl, laufendes Training (`current`) und Ergebnisse (`log`, höchstens 1.000). Dartbots stehen in `db.practice.bots`, nie in `db.picked`.
+- Ein Training ist wie ein Spiel Regeln plus Ereignisliste (`H` Treffer, `M` daneben). Bestwerte gelten nur unter gleichen Regeln, siehe `key()`.
+- Trainings stehen nicht in `db.history` und zählen nicht für Average und Rangliste. „Daten kopieren“ nimmt die Ergebnisse mit.
 
 ## Online-Spiel
 - Ein Gerät eröffnet den Raum und führt das Spiel, die anderen treten mit dem Code bei. Die Geräte reden direkt miteinander (WebRTC), der kostenlose öffentliche Vermittler von PeerJS bringt sie nur zusammen. Es gibt keinen eigenen Server.

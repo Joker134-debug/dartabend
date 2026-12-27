@@ -14,7 +14,7 @@ const csp = web => {
     `connect-src ${[...(web ? ["'self'"] : []), ...SERVER].join(' ') || "'none'"}`, ...(web ? ["manifest-src 'self'", "worker-src 'self'"] : []), "base-uri 'none'", "form-action 'none'"];
   return `<meta http-equiv="Content-Security-Policy" content="${rules.join('; ')}"><meta name="referrer" content="no-referrer">\n`;
 };
-const js = ['vendor/peerjs.min', 'engine', 'bot', 'store', 'net', 'board', 'app'].map(f => `<script>\n${read(`src/${f}.js`)}</script>`).join('\n');
+const js = ['vendor/peerjs.min', 'engine', 'bot', 'practice', 'store', 'net', 'board', 'app'].map(f => `<script>\n${read(`src/${f}.js`)}</script>`).join('\n');
 const page = (head, web) => read('src/index.html').replace('<!--HEAD-->', () => csp(web) + head + `<style>\n${css}</style>`).replace('<!--SCRIPTS-->', () => js);
 fs.rmSync(path.join(root, 'dist'), { recursive: true, force: true });
 fs.rmSync(path.join(root, 'docs'), { recursive: true, force: true });

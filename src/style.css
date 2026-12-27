@@ -401,3 +401,18 @@ textarea{width:100%;height:170px;border:0;border-radius:20px;background:var(--fi
 .bots .foe.chosen .tick{background:linear-gradient(rgb(var(--a)),rgb(var(--b)));color:#fff;box-shadow:none}
 .bots .tick .ic{width:16px;height:16px;margin:0;color:#fff;stroke-width:3}
 .bots .stack{position:-webkit-sticky;position:sticky;bottom:-20px;margin:14px -20px -20px;padding:4px 20px 20px;background:var(--solid)}
+
+/* ---------- Practice ---------- */
+.modes.kinds{grid-template-columns:repeat(3,minmax(0,1fr));margin-top:20px}
+.modes.kinds button{font:600 18px/1.15 var(--ui);letter-spacing:-.02em;padding:0 8px}
+.tabs button{flex:1 1 auto}
+@media(max-width:600px){.modes.kinds button{font-size:16px;padding:0 8px}.tabs{max-width:calc(100% - 16px)}.tabs button{min-width:78px;padding:6px 10px}}
+@media(max-width:360px){.modes.kinds button{padding:0 3px}.tabs button{min-width:0;padding:6px 7px;font-size:11px}}
+.b-dim{opacity:.32}.dartboard .b-goal{fill:#ffd60a}
+.prog div{flex:1;height:10px;border-radius:5px;background:var(--fill);overflow:hidden}
+.on .prog div{background:rgba(255,255,255,.26)}
+.prog i{display:block;height:100%;border-radius:5px;background:currentColor;transition:width .3s}
+.darts .miss{display:flex;align-items:center;justify-content:center}
+.hitmiss button{display:flex;align-items:center;justify-content:center}.hitmiss button:first-child{background:var(--key)}
+.hitmiss .ic{margin-right:8px}
+@media(orientation:landscape) and (max-height:500px){.drill .hitmiss button{min-height:44px;font-size:17px}.drill .boardpad{height:auto!important;flex:1 1 0!important;min-height:0!important}}
