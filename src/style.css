@@ -364,6 +364,7 @@ textarea{width:100%;height:170px;border:0;border-radius:20px;background:var(--fi
 
 /* ---------- Online ---------- */
 .code{font:700 min(15vw,72px)/1 var(--num);letter-spacing:.02em;text-align:center;border-radius:32px;padding:30px 10px;margin:22px 0 14px;-webkit-user-select:text;user-select:text}
+.code.small{font-size:min(7.5vw,32px);border-radius:22px;padding:22px 8px;margin:14px 0;background:var(--fill)}
 .join input{text-transform:uppercase}.join input::placeholder{text-transform:none}
 .pad-l{margin-left:12px}
 .wait{flex:1 1 auto;display:flex;flex-direction:column;align-items:center;justify-content:center;text-align:center;min-height:min(230px,40vh);padding:12px}

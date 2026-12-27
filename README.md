@@ -45,3 +45,8 @@ Bauen: `node tools/build.js` (nur Node nötig). Testen: `npm i`, `npm test`, `CH
 ## Doppelte Spieler
 - Zusammenführen ändert keine Spiele. Der Doppelgänger bekommt `into` mit der Kennung des Spielers, für den er zählt. Überall über `Store.rootId` oder `byId` auflösen, nie Kennungen direkt vergleichen.
 - Wer im selben Spiel oder Turnier steht, lässt sich nicht zusammenführen. Kennungen `bot-…` sind nie Menschen.
+
+## Login und Runde
+- `src/account.js` Anmeldung und Abgleich, `src/round.js` Oberfläche dazu, `server/` der Server. Ohne Adresse in `tools/build.js` (`API`) bleibt der Login unsichtbar.
+- Der Zugang liegt unter `dart.konto`, getrennt von den Spielen, und kommt nie in eine Sicherung.
+- Für Leute, die der Server kennt, gilt dessen Name und Zuordnung. Trainings und Spiele gegen Dartbots werden nicht übertragen.

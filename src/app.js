@@ -1,7 +1,7 @@
 /* Oberfläche. Zeichnet bei jeder Aktion den aktuellen Bildschirm neu. */
 (function () {
   'use strict';
-  var E = window.Engine, S = window.Store, N = window.Net, B = window.Bot, P = window.Practice, root = document.documentElement, el = document.getElementById('app'), bg = document.getElementById('bg');
+  var E = window.Engine, S = window.Store, N = window.Net, A = window.Account, R = window.Round, B = window.Bot, P = window.Practice, root = document.documentElement, el = document.getElementById('app'), bg = document.getElementById('bg');
   var db = S.load(), saveFailed = false;
   var ui = { view: 'home', num: '', mult: 'S', msg: '', modal: null, detail: null, player: null, toast: null, hits: [], fx: null };
   var state = null, drill = null, room = null, toastTimer = 0, lock = null, roll = 0;
@@ -290,9 +290,9 @@
     return '<main class="page narrow"><h1>Einstellungen</h1><h2>Darstellung</h2>' + seg('theme', db.settings.theme, [['auto', 'Automatisch'], ['light', 'Hell'], ['dark', 'Dunkel']], 'Darstellung') +
       '<h2>Im Spiel</h2><div class="list">' + sw('voice', 'Punkte ansagen') + sw('askDoubles', 'Nach Pfeilen auf Doppel fragen') + '</div><p class="foot">Die Frage nach den Doppelpfeilen kommt nur bei Eingabe als Summe und macht die Doppelquote genau.</p>' +
       (navigator.wakeLock ? '' : '<p class="foot">Dieses Gerät kann den Bildschirm nicht von selbst anlassen. Stell dafür in den Geräte-Einstellungen unter „Anzeige &amp; Helligkeit“ die automatische Sperre auf „Nie“.</p>') +
-      '<h2>Daten</h2><div class="list">' + btn('export', '', '<span>Daten kopieren</span>' + ic('next'), 'cell') + btn('import', '', '<span>Daten einfügen</span>' + ic('next'), 'cell') + '</div>' +
-      '<p class="foot">Alles liegt nur auf diesem Gerät. So kommt es auf ein anderes: hier kopieren, dort einfügen. Gleiche Namen gelten als dieselbe Person.</p>' +
-      (installer ? '<h2>App</h2><div class="list">' + btn('install', '', '<span>App installieren</span>' + ic('next'), 'cell') + '</div>' : '') + '</main>' + tabs();
+      R.section() + '<h2>Daten</h2><div class="list">' + btn('export', '', '<span>Daten kopieren</span>' + ic('next'), 'cell') + btn('import', '', '<span>Daten einfügen</span>' + ic('next'), 'cell') + '</div>' +
+      '<p class="foot">' + (A.me() ? 'Eine Kopie zum Aufheben.' : 'Alles liegt nur auf diesem Gerät. So kommt es auf ein anderes: hier kopieren, dort einfügen.') + ' Gleiche Namen gelten als dieselbe Person.</p>' +
+      (installer ? '<h2>App</h2><div class="list">' + btn('install', '', '<span>App installieren</span>' + ic('next'), 'cell') + '</div>' : '') + '<div class="list">' + btn('view', 'privacy', '<span>Datenschutz</span>' + ic('next'), 'cell') + '</div></main>' + tabs();
   }
 
   /* ---------- Installieren und Zurück-Taste (Android) ---------- */
@@ -320,8 +320,9 @@
     } catch (e) { /* Verlauf gesperrt: Dann verhält sich Zurück wie im Browser üblich */ }
   }
   function goBack() {
-    if (ui.modal) ui.modal = null;
+    if (ui.modal) { if (!ui.modal.must) ui.modal = null; }
     else if (ui.detail || ui.player) act.back();
+    else if (ui.view === 'round' || ui.view === 'privacy') act.view('settings');
     else if (ui.view === 'train') { if (drill.over) act.drillfinish(); else act.drillmenu(); }
     else if (ui.view !== 'game') act.view('home');
     else if (state.winner >= 0) act.finish();
@@ -452,6 +453,7 @@
   }
   /* Einladungslink: ...#raum=CODE */
   function invited() {
+    if (R.invited()) return true;
     var m = /^#raum=([A-Za-z0-9]{8})$/.exec(location.hash);
     if (!m || room) return false;
     history.replaceState(null, '', location.pathname + location.search);
@@ -727,7 +729,8 @@
   }
   /* Neue Mitspieler aus Online-Spielen, die jemandem auf der Liste ähneln */
   function checkNew() {
-    if (ui.modal || !ui.unsure || !ui.unsure.length) return;
+    if (ui.modal) return;
+    if (!ui.unsure || !ui.unsure.length) return R.check(askTwin);
     var p = S.rootOf(db.players, ui.unsure[0]), hit = p && S.lookalike(db, p.name, p.id);
     ui.unsure.shift();
     if (!hit) return checkNew();
@@ -834,7 +837,7 @@
     theme(); ambient();
     var sheet = el.querySelector('.sheet.bots'), down = sheet ? sheet.scrollTop : 0;
     var y = ui.view === 'game' ? 0 : (el.querySelector('.people') || {}).scrollLeft;
-    el.innerHTML = (ui.view === 'game' && state ? game() : ui.view === 'stats' ? stats() : ui.view === 'settings' ? settings() : ui.view === 'online' ? online() : ui.view === 'tour' && db.tour ? tour() : ui.view === 'practice' ? practice() : ui.view === 'train' && drill ? training() : home()) + modal();
+    el.innerHTML = (ui.view === 'game' && state ? game() : ui.view === 'stats' ? stats() : ui.view === 'settings' ? settings() : ui.view === 'online' ? online() : ui.view === 'tour' && db.tour ? tour() : ui.view === 'practice' ? practice() : ui.view === 'train' && drill ? training() : R.page(ui.view) || home()) + modal();
     if (y && el.querySelector('.people')) el.querySelector('.people').scrollLeft = y;
     if (down && (sheet = el.querySelector('.sheet.bots'))) sheet.scrollTop = down;
     fit(); motion(); botNext();
@@ -966,7 +969,7 @@
       ui.unsure = (ui.unsure || []).concat(fresh.map(function (p) { return p.id; }));
     }
     db.history.push({ id: g.id, at: g.at, cfg: cfg, events: g.events, winner: s.winner, stats: s.players.map(function (p) { return p.st; }) });
-    save();
+    save(); R.sync();
     return true;
   }
   function archive() {
@@ -1127,18 +1130,27 @@
       archive(); leave(); if (t) toTour(); else if (bots) toPractice(); else home_();
     },
     detail: function (v) { ui.detail = v; window.scrollTo(0, 0); }, player: function (v) { ui.player = v; window.scrollTo(0, 0); },
-    back: function () { ui.detail = ui.player = null; },
+    back: function () { if (ui.view === 'round' || ui.view === 'privacy') return act.view('settings'); ui.detail = ui.player = null; },
     delmatch: function (id) {
-      ask('Spiel löschen?', [['Löschen', function () { db.history = db.history.filter(function (m) { return m.id !== id; }); ui.detail = null; save(); }, 'danger'], cancel()], { text: 'Es verschwindet auch aus der Statistik.' });
+      if (!A.mayDelete(id)) return ask('Das Spiel gehört der Runde', [['OK', function () {}]], { text: 'Löschen kann es nur, wer es eingetragen hat, oder wer die Runde leitet.' });
+      ask('Spiel löschen?', [['Löschen', function () { db.history = db.history.filter(function (m) { return m.id !== id; }); ui.detail = null; save(); A.deleted(id); R.sync(); }, 'danger'], cancel()], { text: 'Es verschwindet auch aus der Statistik' + (A.me() ? ', bei allen in der Runde.' : '.') });
     },
     twin: function (id) {
       var p = byId(id), list = visible().filter(function (q) { return q !== p; }), free = list.filter(function (q) { return !S.met(db, id, q.id); });
       ask('Wer ist ' + p.name + ' wirklich?', [cancel()], { text: free.length ? 'Alle Spiele von ' + p.name + ' zählen dann für diesen Spieler. Du kannst es später wieder trennen.' : 'Hier kommt niemand infrage.' + (list.length ? ' Wer schon gegen ' + p.name + ' gespielt hat, ist jemand anderes.' : ''),
         html: free.length ? '<div class="list pick">' + free.map(function (q) { return btn('merge', q.id, avatar(q) + '<span class="txt pad-l"><b>' + esc(q.name) + '</b></span>', 'cell'); }).join('') + '</div>' : '' });
     },
-    merge: function (id) { ui.modal = null; if (S.merge(db, ui.player, id)) { ui.player = byId(id).id; save(); window.scrollTo(0, 0); } },
+    merge: function (id) {
+      var from = ui.player;
+      ui.modal = null;
+      /* Wen die Runde kennt, führt der Server zusammen, damit es auf allen Geräten gilt */
+      if (A.known(from) && A.known(id)) return R.change('merge', { id: from, into: id }, function () { ui.player = byId(id).id; });
+      if (A.known(from)) { var t = from; from = id; id = t; }
+      if (S.merge(db, from, id)) { ui.player = byId(id).id; save(); window.scrollTo(0, 0); R.sync(); }
+    },
     unmerge: function (id) {
       var p = db.players.filter(function (q) { return q.id === id; })[0];
+      if (A.known(id)) return R.change('merge', { id: id, into: null });
       delete p.into; p.hidden = false; p.name = S.freeName(db, p.name, p.id); save();
     },
     hide: function (id) {
@@ -1175,6 +1187,10 @@
     }
   };
 
+  /* Profil und Runde, siehe round.js */
+  R.init({ db: db, ui: ui, save: save, render: render, ask: ask, btn: btn, ic: ic, esc: esc, avatar: avatar, tabs: tabs, backBar: backBar, byId: byId, visible: visible, cancel: cancel, page: PAGE });
+  Object.assign(act, R.act);
+
   el.addEventListener('click', function (e) {
     var b = e.target.closest('[data-a]');
     if (!b && e.target.classList.contains('veil') && !ui.modal.row && !ui.modal.must) { ui.modal = null; return render(); }
@@ -1190,12 +1206,14 @@
   });
   el.addEventListener('submit', function (e) {
     e.preventDefault();
+    if (R.submit(e.target)) return render();
     var name = S.cleanName(e.target.n.value);
     if (!name) return;
     if (e.target.classList.contains('join')) { joinRoom(name); return render(); }
     var twin = db.players.filter(function (p) { return p.name.toLowerCase() === name.toLowerCase(); })[0], hit = twin && byId(twin.id);
     if (e.target.classList.contains('rename')) {
       var me = byId(ui.player);
+      if ((!hit || hit === me) && A.known(me.id)) return R.change('rename', { id: me.id, name: name }), render();
       if (!hit || hit === me) me.name = name;
       else if (S.met(db, me.id, hit.id)) ask('Den Namen gibt es schon', [['OK', function () {}]], { text: 'Die beiden haben schon gegeneinander gespielt, also braucht jeder einen eigenen Namen.' });
       else askTwin(name, hit, function () { act.merge(hit.id); }, function () {});
@@ -1229,8 +1247,8 @@
     else return;
     e.preventDefault(); render();
   });
-  document.addEventListener('visibilitychange', function () { wake(); if (room && !document.hidden) room.wake(); });
-  window.addEventListener('online', function () { if (room) room.wake(); });
+  document.addEventListener('visibilitychange', function () { wake(); if (room && !document.hidden) room.wake(); if (!document.hidden) R.sync(); });
+  window.addEventListener('online', function () { if (room) room.wake(); R.sync(); });
   window.addEventListener('hashchange', function () { if (ui.view !== 'game' && ui.view !== 'train' && invited()) render(); });
 
   if ('serviceWorker' in navigator && location.protocol === 'https:' && document.querySelector('link[rel=manifest]')) {
