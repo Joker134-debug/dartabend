@@ -23,27 +23,28 @@
       '<path fill="' + color + '" d="M126 0 142-19H172L164 0 172 19H142Z"/><path d="M126 0H164" stroke="#000" stroke-opacity=".45" stroke-width="2"/><path fill="#fff" fill-opacity=".22" d="M126 0 142-19H172L164 0Z"/></g>';
   }
 
-  /* active: antippbar. hits: Treffer der laufenden Aufnahme als Punkte. */
-  function svg(active, hits) {
+  /* active: antippbar. hits: Treffer der laufenden Aufnahme als Punkte. goal: Funktion, die sagt, ob ein Feld leuchten soll. */
+  function svg(active, hits, goal) {
     var h = '<svg class="dartboard" viewBox="-220 -220 440 440"' + (active ? ' role="group" aria-label="Dartscheibe"' : ' aria-hidden="true"') + '>' + DEFS;
     function hit(code) { return active ? ' data-a="dart" data-v="' + code + '"' : ''; }
+    function cls(base, code) { return base + (goal ? (goal(code) ? ' b-goal' : ' b-dim') : ''); }
     h += '<circle r="' + R.edge + '" class="b-edge"' + hit('M') + '/>';
     ORDER.forEach(function (n, i) {
       var a = i * 18 - 9, b = a + 18, dark = i % 2 === 0;
       var plain = dark ? 'b-black' : 'b-sisal', ring = dark ? 'b-red' : 'b-green';
-      h += '<path class="' + plain + '" d="' + seg(R.outer, R.t0, a, b) + '"' + hit('S' + n) + '/>' +
-        '<path class="' + ring + '" d="' + seg(R.t0, R.t1, a, b) + '"' + hit('T' + n) + '/>' +
-        '<path class="' + plain + '" d="' + seg(R.t1, R.d0, a, b) + '"' + hit('S' + n) + '/>' +
-        '<path class="' + ring + '" d="' + seg(R.d0, R.d1, a, b) + '"' + hit('D' + n) + '/>';
+      h += '<path class="' + cls(plain, 'S' + n) + '" d="' + seg(R.outer, R.t0, a, b) + '"' + hit('S' + n) + '/>' +
+        '<path class="' + cls(ring, 'T' + n) + '" d="' + seg(R.t0, R.t1, a, b) + '"' + hit('T' + n) + '/>' +
+        '<path class="' + cls(plain, 'S' + n) + '" d="' + seg(R.t1, R.d0, a, b) + '"' + hit('S' + n) + '/>' +
+        '<path class="' + cls(ring, 'D' + n) + '" d="' + seg(R.d0, R.d1, a, b) + '"' + hit('D' + n) + '/>';
       var p = pt(195, i * 18).split(' ');
       h += '<text x="' + p[0] + '" y="' + p[1] + '" dy=".35em">' + n + '</text>';
     });
-    h += '<circle r="' + R.outer + '" class="b-green"' + hit('S25') + '/><circle r="' + R.bull + '" class="b-red"' + hit('D25') + '/>' +
+    h += '<circle r="' + R.outer + '" class="' + cls('b-green', 'S25') + '"' + hit('S25') + '/><circle r="' + R.bull + '" class="' + cls('b-red', 'D25') + '"' + hit('D25') + '/>' +
       '<circle r="' + R.edge + '" class="b-lit" fill="url(#b-light)"/>';
     (hits || []).forEach(function (p, i) {
       h += '<g class="b-hit" transform="translate(' + p.x + ' ' + p.y + ')"><circle r="10"/><text dy=".35em">' + (i + 1) + '</text></g>';
     });
-    if (!active && !hits) h += dart(-9, -101, 124, '#ff375f') + dart(1, -95, 98, '#ff9f0a') + dart(8, -102, 72, '#0a7dff');
+    if (!active && !hits && !goal) h += dart(-9, -101, 124, '#ff375f') + dart(1, -95, 98, '#ff9f0a') + dart(8, -102, 72, '#0a7dff');
     return h + '</svg>';
   }
   root.Board = { svg: svg };

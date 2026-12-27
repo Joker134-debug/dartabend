@@ -1,10 +1,10 @@
 /* Oberfläche. Zeichnet bei jeder Aktion den aktuellen Bildschirm neu. */
 (function () {
   'use strict';
-  var E = window.Engine, S = window.Store, N = window.Net, B = window.Bot, root = document.documentElement, el = document.getElementById('app'), bg = document.getElementById('bg');
+  var E = window.Engine, S = window.Store, N = window.Net, B = window.Bot, P = window.Practice, root = document.documentElement, el = document.getElementById('app'), bg = document.getElementById('bg');
   var db = S.load(), saveFailed = false;
   var ui = { view: 'home', num: '', mult: 'S', msg: '', modal: null, detail: null, player: null, toast: null, hits: [], fx: null };
-  var state = null, room = null, toastTimer = 0, lock = null, roll = 0;
+  var state = null, drill = null, room = null, toastTimer = 0, lock = null, roll = 0;
   var calm = window.matchMedia ? window.matchMedia('(prefers-reduced-motion: reduce)') : { matches: true };
 
   /* Ältere Geräte (vor Safari 16) bekommen dieselbe Oberfläche ohne Weichzeichner */
@@ -22,11 +22,13 @@
   }
   var ICONS = {
     play: '<circle cx="12" cy="12" r="9"/><circle cx="12" cy="12" r="5"/><circle cx="12" cy="12" r="1.2" fill="currentColor"/>',
+    aim: '<circle cx="12" cy="12" r="7"/><path d="M12 2v6M12 16v6M2 12h6M16 12h6"/>',
     stats: '<path d="M5 20v-7M12 20V5M19 20v-10"/>',
     settings: '<path d="M4 7h9M19 7h1M4 17h1M11 17h9"/><circle cx="16" cy="7" r="2.6"/><circle cx="8" cy="17" r="2.6"/>',
     undo: '<path d="M8 5 4 9l4 4M4 9h10a6 6 0 0 1 0 12h-3"/>',
     more: '<g fill="currentColor" stroke="none"><circle cx="5" cy="12" r="1.9"/><circle cx="12" cy="12" r="1.9"/><circle cx="19" cy="12" r="1.9"/></g>',
     plus: '<path d="M12 5v14M5 12h14"/>', check: '<path d="M5 12.500l4.500 4.500L19 7.500"/>', minus: '<path d="M5 12h14"/>', back: '<path d="M15 5l-7 7 7 7"/>', next: '<path d="M9 5l7 7-7 7"/>',
+    cross: '<path d="M6 6l12 12M18 6 6 18"/>',
     del: '<path d="M9 5h10a2 2 0 0 1 2 2v10a2 2 0 0 1-2 2H9l-6-7zM12 9.5l5 5M17 9.5l-5 5"/>',
     shuffle: '<path d="M3 7h4l9 10h5M3 17h4l3-3.300M13 10.300 16 7h5M18 4l3 3-3 3M18 14l3 3-3 3"/>',
     rotate: '<path d="M20 11a8 8 0 1 0-2 6M20 5v6h-6"/>',
@@ -118,7 +120,7 @@
 
   /* ---------- Startseite ---------- */
   function tabs() {
-    return '<nav class="tabs glass">' + [['home', 'play', 'Spielen'], ['stats', 'stats', 'Statistik'], ['settings', 'settings', 'Einstellungen']].map(function (t) {
+    return '<nav class="tabs glass">' + [['home', 'play', 'Spielen'], ['practice', 'aim', 'Practice'], ['stats', 'stats', 'Statistik'], ['settings', 'settings', 'Einstellungen']].map(function (t) {
       return btn('view', t[0], ic(t[1]) + '<span>' + t[2] + '</span>', ui.view === t[0] ? 'on' : '', ui.view === t[0] ? ' aria-current="page"' : '');
     }).join('') + '</nav>';
   }
@@ -127,22 +129,18 @@
     return '<div class="step"><b>' + v + '</b><div>' + btn('dec', k, ic('minus'), '', ' aria-label="' + (k === 'legs' ? 'Legs' : 'Sätze') + ' weniger"' + (v <= 1 ? ' disabled' : '')) +
       btn('inc', k, ic('plus'), '', ' aria-label="' + (k === 'legs' ? 'Legs' : 'Sätze') + ' mehr"' + (v >= 15 ? ' disabled' : '')) + '</div></div>';
   }
-  function people(local) {
-    return '<div class="people">' + visible().concat(local ? db.picked.filter(isBot).map(byId) : []).map(function (p) {
+  function people() {
+    return '<div class="people">' + visible().map(function (p) {
       var i = db.picked.indexOf(p.id);
       return btn('pick', p.id, avatar(p) + (i >= 0 ? '<i>' + (i + 1) + '</i>' : '') + '<span>' + esc(p.name) + '</span>', 'person' + (i >= 0 ? ' on' : ''), ' style="' + tint(p.id) + '" aria-pressed="' + (i >= 0) + '"');
-    }).join('') + btn('add', '', '<span class="avatar">' + ic('plus') + '</span><span>Neu</span>', 'person new', ' aria-label="Spieler hinzufügen"') +
-      (local ? btn('bots', '', avatar({ id: 'bot', name: '' }) + '<span>Computer</span>', 'person new bot', ' aria-label="Computergegner auswählen"') : '') + '</div>';
+    }).join('') + btn('add', '', '<span class="avatar">' + ic('plus') + '</span><span>Neu</span>', 'person new', ' aria-label="Spieler hinzufügen"') + '</div>';
   }
-  function humans() { return db.picked.filter(function (id) { return !isBot(id); }); }
-  function home() {
-    var c = db.setup, cur = db.current, n = db.picked.length;
-    return '<main class="page home"><div class="hero">' + window.Board.svg(false) + '</div><div class="setup"><h1>Neues Spiel</h1><div class="chips extra">' + btn('tour', '', ic('trophy') + (db.tour ? 'Turnier fortsetzen' : 'Turnier'), 'glass', ' aria-label="' + (db.tour ? 'Turnier fortsetzen' : 'Turnier, jeder gegen jeden') + '"') +
-      (N.available() ? btn('view', 'online', ic('globe') + 'Online', 'glass', ' aria-label="Online gegen Freunde"') : '') + '</div>' +
-      (cur ? btn('resume', '', '<span class="avatars">' + cur.cfg.players.slice(0, 4).map(avatar).join('') + '</span><span class="txt"><b>Weiterspielen</b><small>' + esc(cur.cfg.players.map(nameOf).join(' gegen ')) + '</small></span>' + ic('next'), 'resume glass') : '') +
-      '<h2>Spieler</h2>' + people(true) +
-      (n > 1 ? '<div class="chips">' + btn('shuffle', '', ic('shuffle') + 'Auslosen') + btn('rotate', '', ic('rotate') + 'Reihenfolge drehen') + '</div>' : '') +
-      '<h2>Spiel</h2><div class="modes">' + [[301, '301'], [501, '501'], [701, '701'], ['cricket', 'Cricket']].map(function (m) {
+  function order(n) {
+    return n > 1 ? '<div class="chips">' + btn('shuffle', '', ic('shuffle') + 'Auslosen') + btn('rotate', '', ic('rotate') + 'Reihenfolge drehen') + '</div>' : '';
+  }
+  function rules() {
+    var c = db.setup;
+    return '<div class="modes">' + [[301, '301'], [501, '501'], [701, '701'], ['cricket', 'Cricket']].map(function (m) {
         var on = String(m[0]) === String(c.game === 'cricket' ? 'cricket' : c.start);
         return btn('mode', m[0], m[1], 'glass' + (on ? ' on' : ''), ' aria-pressed="' + on + '"');
       }).join('') + '</div><div class="list">' +
@@ -150,10 +148,139 @@
         ? cell('Ende', seg('out', c.out, [['double', 'Double'], ['master', 'Master'], ['single', 'Single']], 'Ende')) +
           cell('Anfang', seg('in', c.in, [['single', 'Straight'], ['double', 'Double']], 'Anfang'))
         : cell('Regel', seg('variant', c.variant, [['standard', 'Standard'], ['cutthroat', 'Cut-Throat']], 'Regel'))) +
-      cell('Legs zum Satz', stepper('legs', c.legs)) + cell('Sätze zum Sieg', stepper('sets', c.sets)) + '</div>' +
+      cell('Legs zum Satz', stepper('legs', c.legs)) + cell('Sätze zum Sieg', stepper('sets', c.sets)) + '</div>';
+  }
+  function home() {
+    var cur = db.current, n = db.picked.length;
+    return '<main class="page home"><div class="hero">' + window.Board.svg(false) + '</div><div class="setup"><h1>Neues Spiel</h1><div class="chips extra">' + btn('tour', '', ic('trophy') + (db.tour ? 'Turnier fortsetzen' : 'Turnier'), 'glass', ' aria-label="' + (db.tour ? 'Turnier fortsetzen' : 'Turnier, jeder gegen jeden') + '"') +
+      (N.available() ? btn('view', 'online', ic('globe') + 'Online', 'glass', ' aria-label="Online gegen Freunde"') : '') + '</div>' +
+      (cur ? btn('resume', '', '<span class="avatars">' + cur.cfg.players.slice(0, 4).map(avatar).join('') + '</span><span class="txt"><b>Weiterspielen</b><small>' + esc(cur.cfg.players.map(nameOf).join(' gegen ')) + '</small></span>' + ic('next'), 'resume glass') : '') +
+      '<h2>Spieler</h2>' + people() + order(n) +
+      '<h2>Spiel</h2>' + rules() +
       '<div class="go">' + btn('start', '', n ? 'Spiel starten' : 'Erst Spieler auswählen', 'primary big', n ? '' : ' disabled') + '</div>' +
       (saveFailed ? '<p class="warn">Dieser Browser speichert nichts. Nach dem Schließen sind Namen und Statistik weg.</p>' : '') + '</div></main>' + tabs();
   }
+
+  /* ---------- Practice: Dartbots und Trainingsspiele ---------- */
+  function drillText(c) {
+    if (c.kind === 'clock') return 'Around the Clock' + { any: '', D: ', nur Double', T: ', nur Triple' }[c.field] + (c.bull ? '' : ', ohne Bull');
+    return 'Hit the Target, ' + { easy: 'leicht', mixed: 'mittel', hard: 'schwer' }[c.level];
+  }
+  function drillCfg() {
+    var t = db.practice, ps = myPlayers();
+    return t.kind === 'clock' ? { kind: t.kind, field: t.field, bull: t.bull, players: ps } : { kind: t.kind, level: t.level, targets: P.draw(t.level, t.rounds), players: ps };
+  }
+  /* Bestwert eines Spielers, zusammengeführte zählen mit. skip: Kennung eines Trainings, das nicht mitzählt */
+  function drillBest(key, id, skip) {
+    var r = { n: 0, v: 0 };
+    db.practice.log.forEach(function (l) {
+      if (l.k !== key || l.id === skip || S.rootId(db.players, l.p) !== S.rootId(db.players, id)) return;
+      if (!r.n++ || P.better(key, l.v, r.v)) r.v = l.v;
+    });
+    return r;
+  }
+  function drillValue(key, v) { return v + (key.indexOf('clock') === 0 ? (v === 1 ? ' Pfeil' : ' Pfeile') : v === 1 ? ' Punkt' : ' Punkte'); }
+  function drillBoard(key) {
+    var rows = visible().map(function (p) { return { p: p, b: drillBest(key, p.id) }; }).filter(function (r) { return r.b.n; });
+    rows.sort(function (a, b) { return P.better(key, a.b.v, b.b.v) ? -1 : P.better(key, b.b.v, a.b.v) ? 1 : 0; });
+    return rows.length ? '<h2>Bestwerte</h2><div class="list">' + rows.map(function (r) {
+      return '<div class="cell">' + avatar(r.p) + '<span class="txt pad-l"><b>' + esc(r.p.name) + '</b><small>' + r.b.n + (r.b.n === 1 ? ' Training' : ' Trainings') + '</small></span><b class="score">' + drillValue(key, r.b.v) + '</b></div>';
+    }).join('') + '</div>' : '';
+  }
+  function practice() {
+    var t = db.practice, n = db.picked.length, all = n + t.bots.length, cur = t.current, h, go;
+    if (t.kind === 'bots') {
+      h = '<h2>Dartbots</h2><div class="people">' + t.bots.map(byId).map(function (b) {
+          return btn('drop', b.id, avatar(b) + '<span>' + esc(b.name) + '</span>', 'person on', ' style="' + tint(b.id) + '" aria-label="' + esc(b.name) + ' abwählen"');
+        }).join('') + btn('bots', '', avatar({ id: 'bot', name: '' }) + '<span>Auswählen</span>', 'person new bot', ' aria-label="Dartbots auswählen"') + '</div>' +
+        '<h2>Spiel</h2>' + rules() + (n && t.bots.length ? '<div class="list">' + cell('Es beginnt', seg('first', t.first, [['me', n > 1 ? 'Ihr' : 'Du'], ['bot', 'Dartbot']], 'Es beginnt')) + '</div>' : '');
+      go = all < 2 ? 'Erst Spieler auswählen' : all > 8 ? 'Höchstens 8 zusammen' : '';
+      h += '<div class="go">' + (t.bots.length ? btn('botstart', '', go || 'Spiel starten', 'primary big', go ? ' disabled' : '') : btn('bots', 'go', 'Dartbot auswählen', 'primary big')) + '</div>';
+    } else {
+      var clock = t.kind === 'clock';
+      h = '<h2>' + (clock ? 'Around the Clock' : 'Hit the Target') + '</h2><p class="foot">' + (clock
+          ? 'Triff erst die 1, dann die 2 und so weiter bis zur 20. ' + (n > 1 ? 'Wer zuerst durch ist, gewinnt.' : 'Je weniger Pfeile du brauchst, desto besser.')
+          : 'Die App gibt zufällige Felder vor. Für jedes hast du drei Pfeile: Triffst du mit dem ersten, gibt es 3 Punkte, mit dem zweiten 2, mit dem dritten 1.') + '</p><div class="list">' +
+        (clock ? cell('Was zählt', seg('field', t.field, [['any', 'Alles'], ['D', 'Double'], ['T', 'Triple']], 'Was zählt')) +
+            btn('bull', '', '<span>Zum Schluss Bull</span><i class="switch"></i>', 'cell' + (t.bull ? ' yes' : ''), ' role="switch" aria-checked="' + t.bull + '"')
+          : cell('Stufe', seg('level', t.level, [['easy', 'Leicht'], ['mixed', 'Mittel'], ['hard', 'Schwer']], 'Stufe')) + cell('Felder', seg('rounds', t.rounds, [[10, '10'], [20, '20']], 'Felder'))) + '</div>' +
+        (clock ? '' : '<p class="foot">' + { easy: 'Leicht: Gesucht ist nur die Zahl, jeder Teil davon zählt.', mixed: 'Mittel: Zur Hälfte ganze Zahlen, dazu Double, Triple und Bull.', hard: 'Schwer: Nur Double, Triple und Bull.' }[t.level] + '</p>') +
+        '<div class="go">' + btn('drillstart', '', n ? 'Training starten' : 'Erst Spieler auswählen', 'primary big', n ? '' : ' disabled') + '</div>' +
+        drillBoard(P.key(t)) + '<p class="foot">Trainings zählen nicht für Average und Rangliste.</p>';
+    }
+    return '<main class="page home"><div class="hero">' + window.Board.svg(false) + '</div><div class="setup"><h1>Practice</h1>' +
+      (cur ? btn('drillresume', '', '<span class="avatars">' + cur.cfg.players.slice(0, 4).map(avatar).join('') + '</span><span class="txt"><b>Weitertrainieren</b><small>' + esc(drillText(cur.cfg)) + '</small></span>' + ic('next'), 'resume glass') : '') +
+      '<div class="modes kinds">' + [['bots', 'Dartbots'], ['clock', 'Around the Clock'], ['target', 'Hit the Target']].map(function (k) {
+        return btn('kind', k[0], k[1], 'glass' + (t.kind === k[0] ? ' on' : ''), ' aria-pressed="' + (t.kind === k[0]) + '"');
+      }).join('') + '</div><h2>Wer wirft?</h2>' + people() + order(n) + h + '</div></main>' + tabs();
+  }
+
+  /* Laufendes Training. Das Ziel steht dort, wo sonst der Rest steht: groß genug für die Abwurflinie. */
+  function training() {
+    if (drill.over) return drillResult();
+    var c = drill.cfg, clock = c.kind === 'clock', who = drill.players[drill.turn], goal = P.goal(drill, drill.turn), t = ui.toast, slots = '';
+    for (var i = 0; i < 3; i++) slots += '<b class="' + (i < drill.visit.length ? 'miss' : i === drill.visit.length ? 'next' : '') + '">' + (i < drill.visit.length ? ic(drill.visit[i] === 'H' ? 'check' : 'cross') : '') + '</b>';
+    var h = '<div class="game drill"><header class="bar-top">' + btn('drillmenu', '', ic('more'), 'round glass', ' aria-label="Menü"') + '<span class="title">' + esc(drillText(c)) + '</span>' +
+      btn('drillundo', '', ic('undo'), 'round glass', ' aria-label="Rückgängig"' + (db.practice.current.events.length ? '' : ' disabled')) + '</header>' +
+      '<div class="scores n' + drill.players.length + '">' + drill.players.map(function (p, i) {
+        var on = i === drill.turn, done = clock ? p.at : drill.round, of = clock ? drill.path.length : c.targets.length;
+        return '<article class="card glass' + (on ? ' on' : '') + '" style="' + tint(p.id) + '"' + (on ? ' aria-current="true"' : '') + '><header>' + avatar(p) + '<h2>' + esc(nameOf(p)) + '</h2></header>' +
+          '<div class="mid"><div class="left">' + P.label(P.goal(drill, i)) + '</div></div>' +
+          '<div class="way prog" role="img" aria-label="' + done + ' von ' + of + ' Feldern"><div><i style="width:' + 100 * done / of + '%"></i></div></div>' +
+          '<footer><span><small>Feld</small><b>' + Math.min(done + 1, of) + '/' + of + '</b></span>' + (clock ? '<span><small>Pfeile</small><b>' + p.darts + '</b></span>' : '<span><small>Punkte</small><b>' + p.pts + '</b></span>') +
+          '<span class="lg"><small>Trefferquote</small><b>' + pct(p.hits, p.darts) + '</b></span></footer></article>';
+      }).join('') + '</div><div class="pad glass"><div class="darts"><span>' + esc(nameOf(who)) + '</span>' + slots + '</div>' +
+      '<div class="boardpad">' + window.Board.svg(true, null, function (d) { return P.counts(goal, d); }) + '</div>' +
+      '<div class="two hitmiss">' + btn('hit', 'M', ic('cross') + 'Daneben', 'big') + btn('hit', 'H', ic('check') + 'Getroffen', 'big primary') + '</div></div>' +
+      (t ? '<div class="toast' + (t.seen ? '' : ' pop') + '" role="status">' + avatar(t.who) + '<span>' + esc(t.text) + '</span></div>' : '') + '</div>';
+    if (t) t.seen = true;
+    return h;
+  }
+  function drillResult() {
+    var c = drill.cfg, key = P.key(c), clock = c.kind === 'clock', duo = drill.players.length > 1, tie = drill.leaders.length > 1, w = drill.players[drill.leaders[0]], id = db.practice.current.id;
+    function value(p) { return clock ? p.darts : p.pts; }
+    var fresh = P.results(drill).map(function (r) {
+      var b = drillBest(key, r.p, id), p = drill.players.filter(function (q) { return q.id === r.p; })[0];
+      return b.n && P.better(key, r.v, b.v) ? '<div class="cell">' + avatar(p) + '<span class="txt pad-l"><b>' + esc(nameOf(p)) + '</b><small>' + drillValue(key, r.v) + ', bisher ' + b.v + '</small></span>' + ic('trophy') + '</div>' : '';
+    }).join('');
+    return (ui.fx === 'win' ? confetti() : '') + '<main class="page narrow result"><div class="winner" style="' + tint(w.id) + '">' + avatar(w) + '<span>' + (tie ? 'Gleichstand zwischen' : duo ? 'Sieg für' : 'Geschafft') + '</span><h1>' +
+      esc(drill.leaders.map(function (i) { return nameOf(drill.players[i]); }).join(', ')) + '</h1><div class="tally">' + drillValue(key, value(w)) + '</div><p>' + esc(drillText(c)) + (clock ? '' : ', höchstens ' + 3 * c.targets.length) + '</p></div>' +
+      (fresh ? '<h2>Neuer Bestwert</h2><div class="list bests">' + fresh + '</div>' : '') +
+      '<h2>Treffer</h2><div class="list">' + drill.players.map(function (p) {
+        return '<div class="cell">' + avatar(p) + '<span class="txt pad-l"><b>' + esc(nameOf(p)) + '</b><small>' + p.hits + ' Treffer' + ' mit ' + p.darts + (p.darts === 1 ? ' Pfeil' : ' Pfeilen') + ', ' + pct(p.hits, p.darts) + '</small></span><b class="score">' + (clock ? p.at + '/' + drill.path.length : drillValue(key, p.pts)) + '</b></div>';
+      }).join('') + '</div><div class="go two">' + btn('drillfinish', '', 'Fertig', 'big') + btn('drillagain', '', 'Nochmal', 'primary big') + '</div>' +
+      '<div class="center">' + btn('drillundo', '', 'Letzte Eingabe zurücknehmen', 'link') + '</div></main>';
+  }
+  function sayGoal() {
+    if (drill.over) return;
+    var g = P.goal(drill, drill.turn);
+    say((drill.players.length > 1 && !drill.visit.length ? nameOf(drill.players[drill.turn]) + ', ' : '') + (g === 'D25' ? 'Bull' : g === '25' ? 'Bull oder 25' : g.replace('D', 'Doppel ').replace('T', 'Triple ')));
+  }
+  function drillBegin(cfg) {
+    db.practice.current = { id: S.uid(), at: Date.now(), cfg: cfg, events: [] };
+    drill = P.replay(cfg, []); ui.view = 'train'; ui.toast = null; save(); wake(); sayGoal();
+  }
+  function drillThrow(ev) {
+    if (drill.over) return;
+    var i = drill.turn, p = drill.players[i], was = P.goal(drill, i), pts = p.pts;
+    db.practice.current.events.push(ev); drill = P.replay(drill.cfg, db.practice.current.events); ui.toast = null;
+    if (navigator.vibrate) navigator.vibrate(ev === 'H' ? 30 : 8);
+    if (drill.over) { ui.fx = 'win'; say('Geschafft'); }
+    else {
+      var got = drill.players[i].pts - pts;
+      if (got) toast('+' + drillValue('target', got) + ' für ' + nameOf(p), p);
+      if (drill.turn !== i || P.goal(drill, i) !== was) sayGoal();
+    }
+    save();
+  }
+  /* Fertiges Training in die Bestwerte übernehmen */
+  function drillArchive() {
+    var c = db.practice.current;
+    if (drill.over) P.results(drill).forEach(function (r) { db.practice.log.push({ id: c.id, at: c.at, k: P.key(drill.cfg), p: r.p, v: r.v }); });
+    db.practice.log = db.practice.log.slice(-1000);
+    db.practice.current = null; save();
+  }
+  function toPractice() { ui.view = 'practice'; ui.toast = null; drill = null; state = null; if (lock) { lock.release(); lock = null; } window.scrollTo(0, 0); }
 
   /* ---------- Einstellungen ---------- */
   function sw(k, label) {
@@ -195,6 +322,7 @@
   function goBack() {
     if (ui.modal) ui.modal = null;
     else if (ui.detail || ui.player) act.back();
+    else if (ui.view === 'train') { if (drill.over) act.drillfinish(); else act.drillmenu(); }
     else if (ui.view !== 'game') act.view('home');
     else if (state.winner >= 0) act.finish();
     else act.menu();
@@ -244,7 +372,7 @@
       (d.length ? d.map(E.dartLabel).join(', ') : me ? 'Einen Moment …' : 'Die Eingabe kommt vom anderen Gerät.') + '</span></div>';
   }
   function online() {
-    var ready = humans().length > 0, h = '<main class="page narrow">';
+    var ready = db.picked.length > 0, h = '<main class="page narrow">';
     if (!room) {
       return h + '<h1>Online spielen</h1><p class="foot">Einer eröffnet einen Raum und schickt den anderen den Code. Jeder trägt auf seinem Gerät die eigenen Würfe ein.</p>' +
         '<h2>Wer wirft an diesem Gerät?</h2>' + people() +
@@ -268,7 +396,7 @@
     if (c.game === 'x01') { r.start = c.start; r.in = c.in; r.out = c.out; } else r.variant = c.variant;
     return r;
   }
-  function myPlayers(local) { return (local ? db.picked : humans()).map(function (id) { return { id: id, name: byId(id).name }; }); }
+  function myPlayers() { return db.picked.map(function (id) { return { id: id, name: byId(id).name }; }); }
   function plain(g) { return { id: g.id, at: g.at, cfg: g.cfg, events: g.events }; }
   /* Nur neu zeichnen, wenn dabei keine angefangene Eingabe verloren geht */
   function refresh() {
@@ -622,17 +750,17 @@
     ui.added = '';
   }
 
-  /* Auswahl der Computergegner. Bleibt nach dem Antippen offen, damit man mehrere nehmen kann. */
+  /* Auswahl der Dartbots. Bleibt nach dem Antippen offen, damit man mehrere nehmen kann. */
   function botSheet(again) {
     function rows(l, top) {
       return '<div class="list">' + l.map(function (b, i) {
-        var on = db.picked.indexOf(b.id) >= 0;
+        var on = db.practice.bots.indexOf(b.id) >= 0;
         return btn('foe', b.id, avatar(b) + '<span class="txt pad-l"><b>' + esc(b.name) + '</b><small>' + (top ? 'Platz ' + (i + 1) + ' der Welt' : esc(b.text)) + '</small></span><b class="score">' + dec(b.avg, 0) + '</b><i class="tick">' + (on ? ic('check') : '') + '</i>',
           'cell foe' + (on ? ' chosen' : ''), ' style="' + tint(b.id) + '" aria-pressed="' + on + '"');
       }).join('') + '</div>';
     }
-    ask('Computergegner', [['Fertig', function () {}, 'primary']], { cls: 'bots', seen: again,
-      text: db.picked.length >= 8 ? 'Es können höchstens 8 gleichzeitig spielen.' : 'Die Zahl ist der ungefähre Average bei 501 mit Double Out.',
+    ask('Dartbots', [['Fertig', function () {}, 'primary']], { cls: 'bots', seen: again,
+      text: db.picked.length + db.practice.bots.length >= 8 ? 'Es können höchstens 8 gleichzeitig spielen.' : 'Die Zahl ist der ungefähre Average bei 501 mit Double Out.',
       html: '<h3>Für die Kneipe</h3>' + rows(B.FUN) + '<h3>Top 10 der Welt</h3>' + rows(B.TOP, true) +
         '<p class="foot">PDC-Rangliste vom ' + B.TOP_DATE + ', Averages der letzten zwölf Monate laut Darts Orakel. Computer mit der Stärke dieser Spieler. Sie haben mit dieser App nichts zu tun.</p>' });
   }
@@ -667,7 +795,7 @@
   /* Hintergrund leuchtet in der Farbe dessen, der dran ist, und blendet beim Wechsel über */
   var glow = '';
   function ambient() {
-    var ids = ui.view === 'game' && state ? [state.players[state.winner >= 0 ? state.winner : state.turn].id] : ui.player ? [ui.player] : ui.view === 'tour' && db.tour ? [table(db.tour)[0].p.id] : humans();
+    var ids = ui.view === 'train' && drill ? [drill.players[drill.over ? drill.leaders[0] : drill.turn].id] : ui.view === 'game' && state ? [state.players[state.winner >= 0 ? state.winner : state.turn].id] : ui.player ? [ui.player] : ui.view === 'tour' && db.tour ? [table(db.tour)[0].p.id] : db.picked;
     var a = ids.length ? colorOf(ids[0]) : COLORS[0], b = ids.length > 1 ? colorOf(ids[1]) : a, key = a[0] + '/' + b[0];
     root.style.setProperty('--ta', a[0]); root.style.setProperty('--tb', a[1]);
     if (key === glow) return;
@@ -686,7 +814,7 @@
     if (node && node.animate && !calm.matches) node.animate(frames, { duration: ms, easing: ease || 'cubic-bezier(.3,1.2,.4,1)' });
   }
   function motion() {
-    var place = ui.view + '/' + (ui.detail || ui.player || '') + (state && state.winner >= 0 ? '/end' : '');
+    var place = ui.view + '/' + (ui.detail || ui.player || '') + (state && state.winner >= 0 || drill && drill.over ? '/end' : '');
     if (was.place !== place) move(el.querySelector('.page,.game'), [{ opacity: 0, transform: 'translateY(14px) scale(.985)' }, { opacity: 1, transform: 'none' }], 320, 'cubic-bezier(.2,.8,.2,1)');
     var seen = {};
     [].forEach.call(el.querySelectorAll('.seg'), function (s) {
@@ -694,7 +822,7 @@
       seen[k] = at;
       if (old !== undefined && old !== at && old >= 0) move(s.querySelector('.thumb'), [{ transform: 'translateX(' + (old - at) * 100 + '%)' }, { transform: 'none' }], 320);
     });
-    var turn = ui.view === 'game' && state ? state.turn : -1;
+    var turn = ui.view === 'game' && state ? state.turn : ui.view === 'train' ? drill.turn : -1;
     if (was.place === place && turn >= 0 && was.turn !== turn) move(el.querySelector('.card.on'), [{ opacity: 0.4, transform: 'scale(.96)' }, { opacity: 1, transform: 'none' }], 360);
     was = { place: place, seg: seen, turn: turn };
   }
@@ -702,11 +830,11 @@
   function render() {
     roll++;
     var f = document.activeElement, key = f && f.dataset && f.dataset.a ? '[data-a="' + f.dataset.a + '"][data-v="' + f.dataset.v + '"]' : null;
-    if (ui.view !== 'game') checkNew();
+    if (ui.view !== 'game' && ui.view !== 'train') checkNew();
     theme(); ambient();
     var sheet = el.querySelector('.sheet.bots'), down = sheet ? sheet.scrollTop : 0;
     var y = ui.view === 'game' ? 0 : (el.querySelector('.people') || {}).scrollLeft;
-    el.innerHTML = (ui.view === 'game' && state ? game() : ui.view === 'stats' ? stats() : ui.view === 'settings' ? settings() : ui.view === 'online' ? online() : ui.view === 'tour' && db.tour ? tour() : home()) + modal();
+    el.innerHTML = (ui.view === 'game' && state ? game() : ui.view === 'stats' ? stats() : ui.view === 'settings' ? settings() : ui.view === 'online' ? online() : ui.view === 'tour' && db.tour ? tour() : ui.view === 'practice' ? practice() : ui.view === 'train' && drill ? training() : home()) + modal();
     if (y && el.querySelector('.people')) el.querySelector('.people').scrollLeft = y;
     if (down && (sheet = el.querySelector('.sheet.bots'))) sheet.scrollTop = down;
     fit(); motion(); botNext();
@@ -848,11 +976,11 @@
     db.current = null; save();
   }
   function wake() {
-    if (navigator.wakeLock && ui.view === 'game' && !document.hidden) {
+    if (navigator.wakeLock && (ui.view === 'game' || ui.view === 'train') && !document.hidden) {
       navigator.wakeLock.request('screen').then(function (l) { if (lock) lock.release(); lock = l; }, function () {});
     }
   }
-  function home_() { clearSplash(); if (room) room.close(); room = null; ui.view = 'home'; state = null; if (lock) { lock.release(); lock = null; } }
+  function home_() { clearSplash(); if (room) room.close(); room = null; ui.view = 'home'; state = drill = null; if (lock) { lock.release(); lock = null; } }
   function cancel() { return ['Abbrechen', function () {}]; }
 
   var act = {
@@ -868,7 +996,7 @@
     inc: function (k) { db.setup[k]++; save(); }, dec: function (k) { db.setup[k]--; save(); },
     start: function () {
       if (room) { ui.view = 'online'; return; }
-      var cfg = Object.assign(setupCfg(), { players: myPlayers(true) });
+      var cfg = Object.assign(setupCfg(), { players: myPlayers() });
       if (db.current) return ask('Laufendes Spiel verwerfen?', [['Verwerfen und neu starten', function () { begin(cfg); }, 'primary'], cancel()], { text: 'Es fließt dann nicht in die Statistik ein.' });
       begin(cfg);
     },
@@ -914,13 +1042,47 @@
     install: function () { var e = installer; installer = null; if (e) e.prompt(); },
     bots: function () { botSheet(); },
     foe: function (id) {
-      var i = db.picked.indexOf(id);
-      if (i >= 0) db.picked.splice(i, 1); else if (db.picked.length < 8) db.picked.push(id);
+      var l = db.practice.bots, i = l.indexOf(id);
+      if (i >= 0) l.splice(i, 1); else if (l.length < 7 && l.length + db.picked.length < 8) l.push(id);
       save(); botSheet(true);
+    },
+    drop: function (id) { db.practice.bots = db.practice.bots.filter(function (x) { return x !== id; }); save(); },
+    kind: function (v) { db.practice.kind = v; save(); }, first: function (v) { db.practice.first = v; save(); },
+    field: function (v) { db.practice.field = v; save(); }, bull: function () { db.practice.bull = !db.practice.bull; save(); },
+    level: function (v) { db.practice.level = v; save(); }, rounds: function (v) { db.practice.rounds = +v; save(); },
+    botstart: function () {
+      if (room) { ui.view = 'online'; return; }
+      var me = myPlayers(), foes = db.practice.bots.map(function (id) { return { id: id, name: byId(id).name }; });
+      var cfg = Object.assign(setupCfg(), { players: db.practice.first === 'bot' ? foes.concat(me) : me.concat(foes) });
+      discard(function () { begin(cfg); });
+    },
+    drillstart: function () {
+      if (room) { ui.view = 'online'; return; }
+      var go = function () { drillBegin(drillCfg()); };
+      if (!db.practice.current) return go();
+      ask('Laufendes Training verwerfen?', [['Verwerfen und neu starten', go, 'primary'], cancel()], { text: 'Es zählt dann nicht für die Bestwerte.' });
+    },
+    drillresume: function () { var c = db.practice.current; drill = P.replay(c.cfg, c.events); ui.view = 'train'; ui.toast = null; wake(); },
+    hit: drillThrow,
+    drillundo: function () {
+      var c = db.practice.current;
+      if (!c.events.length) return;
+      c.events.pop(); drill = P.replay(c.cfg, c.events); ui.toast = null; save();
+    },
+    drillmenu: function () {
+      ask('Training', [['Weitertrainieren', function () {}, 'primary'],
+        [db.settings.voice ? 'Ansage ausschalten' : 'Ansage einschalten', function () { act.toggle('voice'); }],
+        ['Zurück zu Practice', toPractice],
+        ['Training abbrechen', function () { db.practice.current = null; save(); toPractice(); }, 'danger']], { text: 'Unter „Practice“ bleibt das Training gespeichert. Abgebrochen zählt es nicht.' });
+    },
+    drillfinish: function () { drillArchive(); toPractice(); },
+    drillagain: function () {
+      var c = drill.cfg, ps = c.players.slice(1).concat(c.players[0]);
+      drillArchive(); drillBegin(Object.assign({}, c, { players: ps }, c.kind === 'target' ? { targets: P.draw(c.level, c.targets.length) } : {})); window.scrollTo(0, 0);
     },
     tour: function () {
       if (db.tour) return act.view('tour');
-      var ids = humans();
+      var ids = db.picked;
       if (ids.length < 3) return ask('Turnier', [['OK', function () {}, 'primary']], { text: 'Wähle oben mindestens drei Spieler aus. Dann spielt jeder einmal gegen jeden, und die Tabelle führt sich von selbst.' });
       var n = ids.length * (ids.length - 1) / 2;
       ask('Turnier starten?', [['Turnier starten', function () {
@@ -949,7 +1111,7 @@
     },
     mult: function (v) { ui.mult = v; },
     num: function (v) { play(ui.mult + v); },
-    dart: function (v) { play(v); },
+    dart: function (v) { if (ui.view === 'train') drillThrow(P.counts(P.goal(drill, drill.turn), v) ? 'H' : 'M'); else play(v); },
     digit: function (v) { ui.msg = ''; var n = (ui.num + v).replace(/^0+(?=\d)/, ''); if (n.length <= 3) ui.num = n; },
     del: function () { ui.num = ui.num.slice(0, -1); },
     quick: function (v) { ui.msg = ''; submitSum(+v); },
@@ -960,7 +1122,10 @@
       if (info) ui.prev = plain(db.current);
       archive(); begin(c, info); if (room) room.publish();
     },
-    finish: function () { var t = !!tourGame(); archive(); leave(); if (t) toTour(); else home_(); },
+    finish: function () {
+      var t = !!tourGame(), bots = state.players.some(function (p) { return isBot(p.id); });
+      archive(); leave(); if (t) toTour(); else if (bots) toPractice(); else home_();
+    },
     detail: function (v) { ui.detail = v; window.scrollTo(0, 0); }, player: function (v) { ui.player = v; window.scrollTo(0, 0); },
     back: function () { ui.detail = ui.player = null; },
     delmatch: function (id) {
@@ -991,11 +1156,11 @@
     },
     import: function () {
       ask('Daten einfügen', [['Übernehmen', function () {
-        var players = db.players, history = db.history;
+        var players = db.players, history = db.history, log = db.practice.log;
         try {
           var n = S.importText(db, el.querySelector('textarea').value.trim());
           if (!S.save(db)) {
-            db.players = players; db.history = history; save();
+            db.players = players; db.history = history; db.practice.log = log; save();
             return ask('Zu wenig Speicherplatz', [['OK', function () {}]], { text: 'Die Sicherung passt nicht auf dieses Gerät. Deine bisherigen Daten sind unverändert.' });
           }
           saveFailed = false;
@@ -1015,7 +1180,7 @@
     if (!b && e.target.classList.contains('veil') && !ui.modal.row && !ui.modal.must) { ui.modal = null; return render(); }
     if (!b || b.disabled) return;
     var svg = b.ownerSVGElement;
-    if (svg && svg.getScreenCTM) {
+    if (svg && state && svg.getScreenCTM) {
       var p = svg.createSVGPoint(); p.x = e.clientX; p.y = e.clientY;
       p = p.matrixTransform(svg.getScreenCTM().inverse());
       ui.hits = ui.hits.slice(0, state.visit.darts.length).concat({ x: p.x.toFixed(1), y: p.y.toFixed(1) });
@@ -1066,12 +1231,13 @@
   });
   document.addEventListener('visibilitychange', function () { wake(); if (room && !document.hidden) room.wake(); });
   window.addEventListener('online', function () { if (room) room.wake(); });
-  window.addEventListener('hashchange', function () { if (ui.view !== 'game' && invited()) render(); });
+  window.addEventListener('hashchange', function () { if (ui.view !== 'game' && ui.view !== 'train' && invited()) render(); });
 
   if ('serviceWorker' in navigator && location.protocol === 'https:' && document.querySelector('link[rel=manifest]')) {
     navigator.serviceWorker.register('sw.js').catch(function () {});
   }
   save();
   if (!invited() && db.current && (db.current.events.length || net())) act.resume();
+  else if (ui.view === 'home' && db.practice.current && db.practice.current.events.length) act.drillresume();
   render();
 })();
