@@ -370,7 +370,7 @@
     return (ui.fx === 'win' ? confetti() : '') + '<main class="page narrow result"><div class="winner" style="' + tint(w.id) + '">' + avatar(w) + '<span>' + (duo ? 'Sieg für' : 'Geschafft') + '</span><h1>' + esc(nameOf(w)) + '</h1>' +
       (duo ? '<div class="tally">' + tally + '</div>' : '') + '<p>' + esc(cfgText(c)) + '</p></div>' +
       compare(c.game, state.players, state.players.map(function (p) { return p.st; })) +
-      (isGuest() ? '<p class="foot center">' + (room ? 'Eine Revanche startet, wer den Raum eröffnet hat.' : 'Der Raum ist geschlossen.') + '</p><div class="go">' + btn('finish', '', 'Fertig', 'big') + '</div>'
+      (isGuest() ? '<p class="foot center">' + (room ? 'Eine Revanche startet, wer den Raum eröffnet hat.' : 'Der Raum ist geschlossen.') + '</p><div class="go">' + btn('finish', '', 'Fertig', 'primary big') + '</div>'
         : '<div class="go two">' + btn('finish', '', 'Fertig', 'big') + btn('rematch', '', 'Revanche', 'primary big') + '</div>') +
       (mayUndo() ? '<div class="center">' + btn('undo', '', 'Letzte Eingabe zurücknehmen', 'link') + '</div>' : '') + '</main>';
   }
