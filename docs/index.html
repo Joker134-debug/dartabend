@@ -4,7 +4,7 @@
 <meta name="claude:search" content="Dart-Zähler für mehrere Spieler an einem Gerät: 301, 501, 701 und Cricket mit Legs und Sätzen, Average, Doppelquote, Checkout-Vorschlägen und Statistik. Eingabe als Summe, über Tasten oder direkt auf der gezeichneten Dartscheibe. Darts scoreboard, scorer, counter.">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover,interactive-widget=resizes-content">
 <meta name="color-scheme" content="light dark">
-<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'sha256-V6DhvgpnuqeRPk+J63lK2gTDf3GE+bx/myJAVFpSfNg=' 'sha256-kiXfIm+Nhels8m06bczxfFR07xltardLVQBAE6ejlnM=' 'sha256-8xaF+CqoKI8oEP36LYa9jaJybwxqEZh8YOJllnTHMfs=' 'sha256-lmww0L59IRlK0HEGZVxPn4yeOEuydoPwkCEv58o13bI=' 'sha256-ravkT6pjX4OYyN6ZBz9Odm7juH989hkQIl2Voz+souU=' 'sha256-aTGyGW/LkjBo9kl6q0LVvk9FNkGTFNwQnlWCjBWD9AE=' 'sha256-TR+phoCWgsXmqNg0SK2kaNEa4DLmqtG32ZohvoN6GIk=' 'sha256-OwttMVS4Y04a66nRgAv0r9D7ligcbc+OO/0BXEDaeNM='; style-src 'unsafe-inline'; img-src 'self' data:; font-src data:; connect-src 'self' https://0.peerjs.com wss://0.peerjs.com; manifest-src 'self'; worker-src 'self'; base-uri 'none'; form-action 'none'"><meta name="referrer" content="no-referrer">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'sha256-V6DhvgpnuqeRPk+J63lK2gTDf3GE+bx/myJAVFpSfNg=' 'sha256-kiXfIm+Nhels8m06bczxfFR07xltardLVQBAE6ejlnM=' 'sha256-8xaF+CqoKI8oEP36LYa9jaJybwxqEZh8YOJllnTHMfs=' 'sha256-lmww0L59IRlK0HEGZVxPn4yeOEuydoPwkCEv58o13bI=' 'sha256-ravkT6pjX4OYyN6ZBz9Odm7juH989hkQIl2Voz+souU=' 'sha256-aTGyGW/LkjBo9kl6q0LVvk9FNkGTFNwQnlWCjBWD9AE=' 'sha256-TR+phoCWgsXmqNg0SK2kaNEa4DLmqtG32ZohvoN6GIk=' 'sha256-h1XZEJpmfEl2v6KVcxAi7lGyiX4cSqXrioLuASmJvZM=' 'sha256-//RxLkNWQ8cCTAfgjP3zi109Eiy5ppEXWoTBIof1fpE=' 'sha256-5BZro+lKSo1ecHtD5OespZ7X+znI1hwuwhHSrI8kToE='; style-src 'unsafe-inline'; img-src 'self' data:; font-src data:; connect-src 'self' https://0.peerjs.com wss://0.peerjs.com https://runde.dartabend-runde.workers.dev; manifest-src 'self'; worker-src 'self'; base-uri 'none'; form-action 'none'"><meta name="referrer" content="no-referrer">
 <link rel="manifest" href="manifest.webmanifest"><link rel="icon" href="icon-192.png"><link rel="apple-touch-icon" href="icon-180.png">
 <meta name="apple-mobile-web-app-capable" content="yes"><meta name="apple-mobile-web-app-title" content="Dartabend"><meta name="theme-color" media="(prefers-color-scheme: light)" content="#eef0f6"><meta name="theme-color" media="(prefers-color-scheme: dark)" content="#0b0b10"><meta name="apple-mobile-web-app-status-bar-style" content="default">
 <style>
@@ -378,6 +378,7 @@ textarea{width:100%;height:170px;border:0;border-radius:20px;background:var(--fi
 
 /* ---------- Online ---------- */
 .code{font:700 min(15vw,72px)/1 var(--num);letter-spacing:.02em;text-align:center;border-radius:32px;padding:30px 10px;margin:22px 0 14px;-webkit-user-select:text;user-select:text}
+.code.small{font-size:min(7.5vw,32px);border-radius:22px;padding:22px 8px;margin:14px 0;background:var(--fill)}
 .join input{text-transform:uppercase}.join input::placeholder{text-transform:none}
 .pad-l{margin-left:12px}
 .wait{flex:1 1 auto;display:flex;flex-direction:column;align-items:center;justify-content:center;text-align:center;min-height:min(230px,40vh);padding:12px}
@@ -1688,10 +1689,350 @@ textarea{width:100%;height:170px;border:0;border-radius:20px;background:var(--fi
 })(typeof self !== 'undefined' ? self : this);
 </script>
 <script>
+self.DART_API="https://runde.dartabend-runde.workers.dev";
+/* Profil in der Runde und Abgleich mit dem Server (server/worker.js). Ohne Oberfläche.
+   Zugang und Stand liegen getrennt von den Spielen unter "dart.konto" und nie in einer Sicherung.
+
+   Der Server kennt Leute und fertige Spiele. Für Leute, die er kennt, gilt sein Name und seine Zuordnung.
+   Spiele gegen den Computer bleiben auf dem Gerät. */
+(function (root) {
+  'use strict';
+  var KEY = 'dart.konto', S = root.Store, GONE = 'Ehemaliger Spieler';
+  var api = { url: root.DART_API || '', busy: false, problem: null }, k = load(), again = false;
+
+  function load() {
+    try {
+      var x = JSON.parse(root.localStorage.getItem(KEY));
+      if (!x || !/^[A-Z2-9]{40}$/.test(x.token) || !x.me || !S.goodId(x.me.id)) return null;
+      return { token: x.token, me: person(x.me), seq: x.seq > 0 ? Math.floor(x.seq) : 0, limit: x.limit || 0, people: people(x.people), at: x.at || 0,
+        sent: Object.assign(Object.create(null), x.sent), ok: Object.assign(Object.create(null), x.ok), gone: Array.isArray(x.gone) ? x.gone.filter(S.goodId) : [] };
+    } catch (e) { return null; }
+  }
+  function store() { try { if (k) root.localStorage.setItem(KEY, JSON.stringify(k)); else root.localStorage.removeItem(KEY); } catch (e) { /* kein Platz: beim nächsten Mal wird neu abgeglichen */ } }
+  /* Auch der Server gilt als fremd */
+  function person(p) {
+    var name = p && S.cleanName(p.name);
+    if (!name || !S.goodId(p.id) || S.isBot(p.id)) return null;
+    var r = { id: p.id, name: name, claimed: !!p.claimed, chief: !!p.chief };
+    if (S.goodId(p.into)) r.into = p.into;
+    return r;
+  }
+  function people(l) { return Array.isArray(l) ? l.map(person).filter(Boolean) : []; }
+
+  function post(what, body) {
+    var h = { 'content-type': 'application/json' }, timer;
+    if (k) h.authorization = 'Bearer ' + k.token;
+    var late = new Promise(function (_, no) { timer = setTimeout(function () { no(fail('net')); }, 20000); });
+    var got = root.fetch(api.url + '/' + what, { method: 'POST', headers: h, body: JSON.stringify(body || {}), credentials: 'omit', cache: 'no-store' }).then(function (r) {
+      return r.json().then(function (x) {
+        if (r.ok && x) return x;
+        if (r.status === 401) { k = null; store(); }
+        throw fail(x && typeof x.why === 'string' ? x.why : 'server');
+      });
+    }, function () { throw fail('net'); });
+    return Promise.race([got, late]).then(function (x) { clearTimeout(timer); return x; }, function (e) { clearTimeout(timer); throw e.why ? e : fail('server'); });
+  }
+  function fail(why) { var e = new Error(why); e.why = why; return e; }
+
+  function enter(x) {
+    var me = person(x.me);
+    if (!me || !/^[A-Z2-9]{40}$/.test(x.token)) throw fail('server');
+    k = { token: x.token, me: me, seq: 0, limit: 0, people: [], at: 0, sent: Object.create(null), ok: Object.create(null), gone: [] };
+    try { root.localStorage.setItem('dart.v1.vorher', root.localStorage.getItem('dart.v1')); } catch (e) { /* kein Platz für die Kopie, die Spiele selbst ändern sich nicht */ }
+    store();
+    return x;
+  }
+  function known(id) { return !!k && k.people.some(function (p) { return p.id === id; }); }
+  function against(m) { return m.cfg.players.some(function (p) { return S.isBot(p.id); }); }
+
+  /* Wem aus der Runde ähnelt dieser Spieler, der bisher nur auf dem Gerät steht? */
+  function twinOf(d, p) {
+    if (!p || known(p.id) || k.ok[p.id]) return null;
+    return S.lookalike({ players: d.players.filter(function (x) { return x === p || known(x.id); }), history: d.history, current: d.current, tour: d.tour }, p.name, p.id);
+  }
+  /* Die nächste offene Frage. Bis sie geklärt ist, warten die Spiele dieses Spielers. */
+  function doubt(d) {
+    var hit = null, seen = Object.create(null);
+    if (!k || !k.at) return null;
+    d.history.some(function (m) {
+      return !k.sent[m.id] && !against(m) && m.cfg.players.some(function (q) {
+        var p = S.rootOf(d.players, q.id), twin = p && !seen[p.id] && twinOf(d, p);
+        if (p) seen[p.id] = true;
+        if (twin) hit = { who: p, twin: twin };
+        return !!twin;
+      });
+    });
+    return hit;
+  }
+
+  /* Was der Server noch nicht hat */
+  function outbox(d) {
+    var ids = Object.create(null), ppl = [], wait = Object.create(null);
+    function add(id, name) {
+      var p = d.players.filter(function (x) { return x.id === id; })[0] || { id: id, name: name }, r = S.rootId(d.players, id);
+      if (ids[id]) return;
+      ids[id] = true;
+      if (r !== id) add(r, name);
+      if (!known(id)) ppl.push(r !== id ? { id: id, name: p.name, into: r } : { id: id, name: p.name });
+    }
+    var games = !k.at ? [] : d.history.filter(function (m) {
+      return !k.sent[m.id] && !against(m) && !m.cfg.players.some(function (q) {
+        var r = S.rootId(d.players, q.id);
+        if (wait[r] === undefined) wait[r] = !!twinOf(d, S.rootOf(d.players, q.id));
+        return wait[r];
+      });
+    }), size = 0;
+    var now = games.slice(0, 50).filter(function (m, i) { size += JSON.stringify(m.events).length + 900; return !i || size < 6e5; });
+    now.forEach(function (m) { m.cfg.players.forEach(function (p) { add(p.id, p.name); }); });
+    return { people: ppl, matches: now.map(function (m) { return { id: m.id, at: m.at, cfg: m.cfg, events: m.events }; }), more: games.length > now.length };
+  }
+
+  function take(d, x, out) {
+    var was = JSON.stringify([d.players, d.history.length]), ppl = people(x.people), gone = Object.create(null), fresh = [];
+    out.matches.forEach(function (m) { k.sent[m.id] = k.sent[m.id] || 1; });
+    k.gone = k.gone.filter(function (id) { return out.gone.indexOf(id) < 0; });
+    (Array.isArray(x.matches) ? x.matches : []).forEach(function (m) {
+      if (!m || !S.goodId(m.id)) return;
+      if (m.gone) { gone[m.id] = true; k.sent[m.id] = 2; return; }
+      k.sent[m.id] = m.by === x.me.id ? 1 : 2;
+      if (k.gone.indexOf(m.id) < 0) fresh.push(m);
+    });
+    d.history = d.history.filter(function (m) { return !gone[m.id]; });
+    S.addMatches(d, fresh);
+    ppl.forEach(function (p) {
+      var q = d.players.filter(function (y) { return y.id === p.id; })[0];
+      if (!q) { q = { id: p.id, hidden: false }; d.players.push(q); }
+      q.name = p.name;
+      if (p.into) q.into = p.into; else delete q.into;
+      if (p.name === GONE) q.hidden = true;
+    });
+    S.untangle(d.players);
+    d.picked = d.picked.map(function (id) { return S.rootId(d.players, id); }).filter(function (id, i, all) { return all.indexOf(id) === i; });
+    k.people = ppl; k.me = person(x.me) || k.me; k.limit = +x.limit || 0; k.at = Date.now();
+    if (x.seq >= k.seq) k.seq = x.seq;
+    return was !== JSON.stringify([d.players, d.history.length]);
+  }
+
+  /* o: { db, save(), changed() } */
+  function sync(o) {
+    if (!k || !api.url) return Promise.resolve(false);
+    if (api.busy) { again = true; return api.run; }
+    api.busy = true; again = false;
+    var changed = false, rounds = 0;
+    function step() {
+      var token = k.token, first = !k.at, out = outbox(o.db);
+      out.gone = k.gone.slice(0, 50);
+      return post('sync', { since: k.seq, people: out.people, matches: out.matches, gone: out.gone }).then(function (x) {
+        if (!k || k.token !== token) return;
+        if (!person(x.me)) throw fail('server');
+        changed = take(o.db, x, out) || changed;
+        o.save(); store();
+        if ((x.more || out.more || first || again) && rounds++ < 400) { again = false; return step(); }
+      });
+    }
+    api.run = step().then(function () { api.problem = null; }, function (e) { api.problem = e.why || 'server'; if (!e.why && root.console) root.console.error(e); }).then(function () {
+      api.busy = false; o.changed(changed);
+      return !api.problem;
+    });
+    return api.run;
+  }
+
+  Object.assign(api, {
+    on: function () { return !!api.url && !!root.fetch; },
+    me: function () { return k && k.me; },
+    info: function () { return k && { me: k.me, limit: k.limit, at: k.at, people: k.people, members: k.people.filter(function (p) { return p.claimed; }) }; },
+    known: known, doubt: doubt, sync: sync,
+    settle: function (id) { if (k) { k.ok[id] = 1; store(); } },
+    /* Wie viele Spiele noch nicht beim Server sind */
+    waiting: function (d) { return k ? d.history.filter(function (m) { return !k.sent[m.id] && !against(m); }).length : 0; },
+    code: function (c) { return post('code', { code: c }).then(function (x) { return x.kind === 'device' ? enter(x) : { kind: 'invite', people: people(x.people) }; }); },
+    join: function (c, name, id) { return post('join', id ? { code: c, name: name, id: id } : { code: c, name: name }).then(enter); },
+    mayDelete: function (id) { return !k || !k.sent[id] || k.sent[id] === 1 || k.me.chief; },
+    deleted: function (id) { if (k && k.sent[id]) { k.gone.push(id); store(); } },
+    call: post,
+    out: function () { k = null; api.problem = null; store(); }
+  });
+  root.Account = api;
+})(typeof self !== 'undefined' ? self : this);
+</script>
+<script>
+/* Oberfläche für Profil, Runde und Datenschutz. Die Hilfen kommen über init() aus app.js. */
+(function (root) {
+  'use strict';
+  var A = root.Account, S = root.Store, h = null, asked = false;
+  var WHY = { net: 'Keine Verbindung zum Server. Versuch es später noch einmal.', code: 'Der Code stimmt nicht oder ist abgelaufen. Lass dir einen neuen geben.',
+    tries: 'Zu viele falsche Versuche. Warte eine Stunde und probier es dann noch einmal.', full: 'Die Runde ist voll.', name: 'Den Namen hat in der Runde schon jemand.',
+    taken: 'Diesen Spieler hat inzwischen jemand anderes übernommen.', chief: 'Das darf nur, wer die Runde leitet.', login: 'Dieses Gerät ist nicht mehr angemeldet.', people: 'Die Runde hat zu viele Spieler. Führt doppelte zusammen.', person: 'Das geht bei diesem Spieler nicht.' };
+
+  function okay() { return ['OK', function () {}, 'primary']; }
+  function why(e) { return WHY.hasOwnProperty(e.why) ? WHY[e.why] : 'Der Server antwortet gerade nicht richtig. Versuch es später noch einmal.'; }
+  function failed(e) { h.ask('Das hat nicht geklappt', [okay()], { text: why(e) }); h.render(); }
+  function wait() { h.ask('Einen Moment …', [], { must: true }); }
+  /* Zeigt "Einen Moment", bis der Server geantwortet hat */
+  function during(job, done) {
+    wait(); h.render();
+    job.then(function (x) { h.ui.modal = null; done(x); h.render(); }, function (e) { h.ui.modal = null; failed(e); });
+  }
+  function sync() {
+    if (!A.on() || !A.me()) return;
+    var was = A.me().id;
+    A.sync({ db: h.db, save: h.save, changed: function () {
+      if (!A.me()) { h.ask('Du bist abgemeldet', [okay()], { text: 'Dieses Gerät gehört nicht mehr zur Runde. Deine Spiele bleiben hier gespeichert.' }); if (h.ui.view === 'round') h.ui.view = 'settings'; return h.render(); }
+      if (h.ui.view === 'game' || h.ui.view === 'train' || h.ui.modal || /^(INPUT|TEXTAREA)$/.test((document.activeElement || {}).tagName)) return;
+      /* Die offene Seite kann nach dem Abgleich ins Leere zeigen */
+      if (h.ui.player) h.ui.player = (h.byId(h.ui.player) || {}).id || null;
+      if (h.ui.detail && !h.db.history.some(function (m) { return m.id === h.ui.detail; })) h.ui.detail = null;
+      if (h.ui.view !== 'online' || was !== A.me().id) h.render();
+    } });
+  }
+  /* Änderung, die für die ganze Runde gilt */
+  function change(what, body, done) {
+    during(A.call(what, body).then(function () { return A.sync({ db: h.db, save: h.save, changed: function () {} }); }), done || function () {});
+  }
+
+  /* ---------- Anmelden ---------- */
+  function login(code, text) {
+    h.ask('In die Runde', [h.cancel()], { text: text || 'Gib deine Einladung, den Code von deinem anderen Gerät oder deinen Notfall-Code ein.', focus: '#round',
+      html: '<form class="field roundcode"><input id="round" name="n" maxlength="24" autocomplete="off" autocapitalize="characters" spellcheck="false" placeholder="Code" aria-label="Code" value="' + h.esc(code || '') + '"><button class="primary">Weiter</button></form>' });
+  }
+  var invite = null;
+  function enter(code) {
+    during(A.code(code), function (x) {
+      if (x.kind === 'device') return welcome();
+      invite = { code: code, people: x.people }; who();
+    });
+  }
+  function who(text) {
+    var l = invite.people;
+    h.ask('Wie heißt du?', [h.cancel()], { focus: '#round', text: text || (l.length ? 'Steht dein Name schon in der Liste? Dann tippe ihn an und behalte deine Spiele. Sonst trag ihn ein.' : 'So sehen dich die anderen. Ein Spitzname reicht.'),
+      html: '<form class="field roundname"><input id="round" name="n" maxlength="20" autocomplete="off" autocapitalize="words" placeholder="Spitzname" aria-label="Spitzname"><button class="primary">Weiter</button></form>' +
+        (l.length ? '<div class="list pick">' + l.map(function (p) { return h.btn('roundclaim', p.id, '<span>' + h.esc(p.name) + '</span>' + h.ic('next'), 'cell'); }).join('') + '</div>' : '') });
+  }
+  function join(name, id) {
+    wait(); h.render();
+    A.join(invite.code, name, id).then(function (x) {
+      invite = null; rescue(x.rescue); h.render();
+    }, function (e) { h.ui.modal = null; if (e.why === 'name') { who(WHY.name + ' Nimm einen anderen, zum Beispiel mit Nachnamen.'); h.render(); } else failed(e); });
+  }
+  function pretty(c) { c = String(c).replace(/[^A-Z0-9]/g, ''); var n = c.length === 10 ? 5 : 4, r = []; for (var i = 0; i < c.length; i += n) r.push(c.slice(i, i + n)); return r.join(' '); }
+  function rescue(c) {
+    h.ask('Dein Notfall-Code', [['Ich habe ihn notiert', welcome, 'primary']], { must: true, text: 'Damit kommst du wieder hinein, wenn dein Gerät weg ist. Mach ein Foto davon oder schreib ihn auf. Er wird nur jetzt gezeigt.',
+      html: '<div class="code small" aria-label="Notfall-Code">' + pretty(c) + '</div>' });
+  }
+  /* Nach dem Anmelden: Wer auf diesem Gerät bist du? */
+  function welcome() {
+    var first = A.sync({ db: h.db, save: h.save, changed: function () {} });
+    wait();
+    first.then(function () {
+      h.ui.modal = null;
+      if (!A.me()) return failed({ why: 'login' });
+      var me = h.byId(A.me().id), l = me ? h.visible().filter(function (p) { return !A.known(p.id) && !S.met(h.db, p.id, me.id); }) : [];
+      if (l.length) h.ask('Welcher Spieler bist du auf diesem Gerät?', [['Keiner davon', done]], { must: true, text: 'Diese Spiele zählen dann für dein Profil.',
+        html: '<div class="list pick">' + l.map(function (p) { return h.btn('roundme', p.id, h.avatar(p) + '<span class="txt pad-l"><b>' + h.esc(p.name) + '</b></span>', 'cell'); }).join('') + '</div>' });
+      else done();
+      h.render();
+    });
+  }
+  function done() { h.ui.view = 'round'; h.ui.player = h.ui.detail = null; root.scrollTo(0, 0); sync(); }
+
+  /* ---------- Seiten ---------- */
+  function section() {
+    if (!A.on()) return '';
+    var me = A.me();
+    return '<h2>Deine Runde</h2><div class="list">' + (me ? h.btn('view', 'round', h.avatar(me) + '<span class="txt pad-l"><b>' + h.esc(me.name) + '</b><small>Angemeldet</small></span>' + h.ic('next'), 'cell')
+      : h.btn('roundlogin', '', '<span>Anmelden</span>' + h.ic('next'), 'cell')) + '</div><p class="foot">' + (me ? 'Deine Spiele zählen auf allen deinen Geräten und in der gemeinsamen Rangliste.' : 'Mit einer Einladung habt ihr eine gemeinsame Statistik auf allen Geräten, und jeder steht nur einmal drin. Ohne Anmeldung geht alles andere wie bisher.') + '</p>';
+  }
+  function row(a, v, label, cls) { return h.btn(a, v, '<span>' + label + '</span>' + (cls ? '' : h.ic('next')), 'cell' + (cls ? ' ' + cls : '')); }
+  function round() {
+    var x = A.info(), n = A.waiting(h.db), me = x.me;
+    var state = A.busy ? 'Wird abgeglichen …' : A.problem ? why({ why: A.problem }) : n ? n + (n === 1 ? ' Spiel wartet' : ' Spiele warten') + ' noch auf den Abgleich.' : x.at ? 'Alles abgeglichen, ' + new Date(x.at).toLocaleTimeString('de-DE', { hour: '2-digit', minute: '2-digit' }) + ' Uhr.' : '';
+    return '<main class="page narrow">' + h.backBar() + '<h1>Deine Runde</h1><p class="foot" role="status">' + h.esc(state) + '</p>' +
+      '<h2>Mit Profil dabei</h2><div class="list">' + x.members.map(function (p) {
+        var t = h.avatar(p) + '<span class="txt pad-l"><b>' + h.esc(p.name) + '</b>' + (p.chief || p.id === me.id ? '<small>' + [p.id === me.id ? 'Du' : '', p.chief ? 'Leitet die Runde' : ''].filter(Boolean).join(' · ') + '</small>' : '') + '</span>';
+        return me.chief && p.id !== me.id ? h.btn('roundperson', p.id, t + h.ic('next'), 'cell') : '<div class="cell">' + t + '</div>';
+      }).join('') + '</div>' + (x.limit ? '<p class="foot">' + x.members.length + ' von höchstens ' + x.limit + ' Plätzen.</p>' : '') +
+      '<div class="list">' + (me.chief ? row('roundinvite', '', 'Freund einladen') : '') + row('roundlink', me.id, 'Weiteres Gerät anmelden') + row('roundsync', '', 'Jetzt abgleichen') + '</div>' +
+      '<p class="foot">Trainings und Spiele gegen Dartbots bleiben nur auf diesem Gerät.</p>' +
+      '<div class="list">' + row('roundout', '', 'Auf diesem Gerät abmelden', 'danger') + (me.chief ? row('roundwipe', '', 'Runde für alle löschen', 'danger') : row('roundleave', '', 'Profil löschen', 'danger')) + '</div></main>' + h.tabs();
+  }
+  function privacy() {
+    var p = function (t, x) { return '<h2>' + t + '</h2><p class="foot">' + x + '</p>'; };
+    return '<main class="page narrow">' + h.backBar() + '<h1>Datenschutz</h1><p class="foot">Dartabend ist ein privates Projekt für eine Freundesrunde. Es gibt keine Werbung und keine Auswertung deines Verhaltens. Fragen beantwortet dir, wer dir die App gegeben hat.</p>' +
+      p('Auf deinem Gerät', 'Namen, Spiele und Einstellungen speichert die App auf deinem Gerät. Du löschst sie, indem du die App oder die Daten der Webseite entfernst.') +
+      p('Beim Laden der App', 'Die App liegt bei GitHub Pages (GitHub, USA). GitHub sieht beim Laden deine Internetadresse.') +
+      p('Beim Online-Spiel', 'Der Vermittler PeerJS bringt die Geräte zusammen und sieht dabei die Internetadressen. Danach reden die Geräte direkt miteinander. Namen und Würfe gehen nur an die Mitspieler im Raum.') +
+      (A.on() ? p('Mit Profil in der Runde', 'Nur wenn du dich anmeldest: Spitzname, Spielergebnisse mit Uhrzeit und die Namen der Mitspieler liegen in einer Datenbank bei Cloudflare (USA). Alle in der Runde können sie sehen. Eine E-Mail-Adresse fragen wir nicht ab. Zugangscodes werden nur als Prüfsumme gespeichert. Bei falschen Codes merkt sich der Server vorübergehend eine Prüfsumme deiner Internetadresse, damit niemand Codes durchprobieren kann. Cloudflare selbst sieht wie jeder Anbieter deine Internetadresse.') +
+        p('Löschen', 'Unter „Deine Runde“ kannst du dein Profil jederzeit löschen. Dein Name verschwindet dann aus der Datenbank, in alten Spielen steht „Ehemaliger Spieler“. Auf Geräten der anderen passiert das beim nächsten Abgleich.') : '') +
+      '</main>' + h.tabs();
+  }
+
+  function show(title, text, code, link) {
+    h.ask(title, [['Verschicken', function () { share(text, code, link); }, 'primary'], ['Schließen', function () {}]], { text: text, html: '<div class="code small" aria-label="Code">' + pretty(code) + '</div>' });
+  }
+  function share(text, code, link) {
+    var t = (link ? 'Komm in unsere Dart-Runde. Öffne ' + h.page + '#runde=' + code + ' oder gib in der App unter Einstellungen, Anmelden diesen Code ein: ' : 'Dein Code für die Dart-App: ') + pretty(code);
+    var copy = function () { h.ask('Text zum Weiterschicken', [okay()], { html: '<textarea id="data" readonly aria-label="Text">' + h.esc(t) + '</textarea>' }); h.render(); };
+    if (navigator.share) navigator.share({ text: t }).catch(function (e) { if (e.name !== 'AbortError') copy(); });
+    else if (navigator.clipboard) navigator.clipboard.writeText(t).then(function () { h.ask('Kopiert', [okay()], { text: 'Füg den Text in eurem Chat ein.' }); h.render(); }, copy);
+    else copy();
+  }
+  function sure(title, label, text, go) { h.ask(title, [[label, go, 'danger'], h.cancel()], { text: text }); }
+  function gone(what) { during(A.call(what), function () { A.out(); h.ui.view = 'settings'; }); }
+
+  root.Round = {
+    init: function (x) { h = x; setTimeout(sync, 0); },
+    section: section, sync: sync, change: change,
+    page: function (view) { return view === 'privacy' ? privacy() : view === 'round' && A.me() ? round() : ''; },
+    /* Offene Frage, ob ein Spieler von diesem Gerät jemand aus der Runde ist */
+    check: function (askTwin) {
+      var q = A.doubt(h.db);
+      if (!q) { if (asked) { asked = false; sync(); } return; }
+      asked = true;
+      askTwin(q.who.name, q.twin, function () { S.merge(h.db, q.who.id, q.twin.id); h.save(); }, function () { q.who.name = S.freeName(h.db, q.who.name, q.who.id); A.settle(q.who.id); h.save(); });
+    },
+    /* Einladungslink: ...#runde=CODE */
+    invited: function () {
+      var m = /^#runde=([A-Za-z0-9]{8,16})$/.exec(location.hash);
+      if (!m) return false;
+      history.replaceState(null, '', location.pathname + location.search);
+      if (!A.on() || A.me()) return false;
+      h.ui.view = 'settings'; login(m[1].toUpperCase(), 'Du bist eingeladen. Wenn du die App schon auf dem Home-Bildschirm hast, öffne sie dort und gib den Code dort ein. Sonst tippe auf Weiter.');
+      return true;
+    },
+    submit: function (form) {
+      var v = form.n.value;
+      if (form.classList.contains('roundcode')) { if (v.trim()) enter(v.toUpperCase().replace(/[^A-Z0-9]/g, '')); return true; }
+      if (form.classList.contains('roundname')) { if (S.cleanName(v)) join(S.cleanName(v)); return true; }
+      return false;
+    },
+    act: {
+      roundlogin: function () { login(); },
+      roundclaim: function (id) { join(invite.people.filter(function (p) { return p.id === id; })[0].name, id); },
+      roundme: function (id) { h.ui.modal = null; S.merge(h.db, id, A.me().id); h.save(); done(); },
+      roundsync: sync,
+      roundinvite: function () { during(A.call('invite'), function (x) { show('Einladung', 'Gilt sieben Tage und für mehrere Freunde. Die vorige Einladung ist damit ungültig.', x.code, true); }); },
+      roundlink: function (id) {
+        var own = id === A.me().id;
+        during(A.call('link', { id: id }), function (x) { show(own ? 'Weiteres Gerät' : 'Neuer Zugang', own ? 'Gib diesen Code auf dem anderen Gerät unter Einstellungen, Anmelden ein. Er gilt zehn Minuten und nur einmal.' : 'Gilt einen Tag und nur einmal. Schick ihn nur an die Person, der das Profil gehört.', x.code); });
+      },
+      roundperson: function (id) {
+        var p = A.info().members.filter(function (x) { return x.id === id; })[0];
+        h.ask(p.name, [['Neuen Zugang geben', function () { root.Round.act.roundlink(id); }], ['Aus der Runde entfernen', function () {
+          sure(p.name + ' entfernen?', 'Entfernen', 'Alle Geräte von ' + p.name + ' werden abgemeldet. Die Spiele bleiben in der Statistik.', function () { change('kick', { id: id }); });
+        }, 'danger'], h.cancel()], {});
+      },
+      roundout: function () { sure('Abmelden?', 'Abmelden', 'Die Spiele bleiben auf diesem Gerät. Zum Anmelden brauchst du wieder einen Code.' + (A.me().chief ? ' Du leitest die Runde: Melde dich nur ab, wenn du deinen Notfall-Code hast.' : ''), function () { gone('logout'); }); },
+      roundleave: function () { sure('Profil endgültig löschen?', 'Profil löschen', 'Dein Name verschwindet bei allen in der Runde. Auf diesem Gerät bleiben deine Spiele erhalten.', function () { gone('leave'); }); },
+      roundwipe: function () { sure('Runde für alle löschen?', 'Alles löschen', 'Alle Profile und Spiele verschwinden vom Server und lassen sich nicht zurückholen. Auf den Geräten bleibt, was dort gespeichert ist.', function () { gone('wipe'); }); }
+    }
+  };
+})(typeof self !== 'undefined' ? self : this);
+</script>
+<script>
 /* Oberfläche. Zeichnet bei jeder Aktion den aktuellen Bildschirm neu. */
 (function () {
   'use strict';
-  var E = window.Engine, S = window.Store, N = window.Net, B = window.Bot, P = window.Practice, root = document.documentElement, el = document.getElementById('app'), bg = document.getElementById('bg');
+  var E = window.Engine, S = window.Store, N = window.Net, A = window.Account, R = window.Round, B = window.Bot, P = window.Practice, root = document.documentElement, el = document.getElementById('app'), bg = document.getElementById('bg');
   var db = S.load(), saveFailed = false;
   var ui = { view: 'home', num: '', mult: 'S', msg: '', modal: null, detail: null, player: null, toast: null, hits: [], fx: null };
   var state = null, drill = null, room = null, toastTimer = 0, lock = null, roll = 0;
@@ -1980,9 +2321,9 @@ textarea{width:100%;height:170px;border:0;border-radius:20px;background:var(--fi
     return '<main class="page narrow"><h1>Einstellungen</h1><h2>Darstellung</h2>' + seg('theme', db.settings.theme, [['auto', 'Automatisch'], ['light', 'Hell'], ['dark', 'Dunkel']], 'Darstellung') +
       '<h2>Im Spiel</h2><div class="list">' + sw('voice', 'Punkte ansagen') + sw('askDoubles', 'Nach Pfeilen auf Doppel fragen') + '</div><p class="foot">Die Frage nach den Doppelpfeilen kommt nur bei Eingabe als Summe und macht die Doppelquote genau.</p>' +
       (navigator.wakeLock ? '' : '<p class="foot">Dieses Gerät kann den Bildschirm nicht von selbst anlassen. Stell dafür in den Geräte-Einstellungen unter „Anzeige &amp; Helligkeit“ die automatische Sperre auf „Nie“.</p>') +
-      '<h2>Daten</h2><div class="list">' + btn('export', '', '<span>Daten kopieren</span>' + ic('next'), 'cell') + btn('import', '', '<span>Daten einfügen</span>' + ic('next'), 'cell') + '</div>' +
-      '<p class="foot">Alles liegt nur auf diesem Gerät. So kommt es auf ein anderes: hier kopieren, dort einfügen. Gleiche Namen gelten als dieselbe Person.</p>' +
-      (installer ? '<h2>App</h2><div class="list">' + btn('install', '', '<span>App installieren</span>' + ic('next'), 'cell') + '</div>' : '') + '</main>' + tabs();
+      R.section() + '<h2>Daten</h2><div class="list">' + btn('export', '', '<span>Daten kopieren</span>' + ic('next'), 'cell') + btn('import', '', '<span>Daten einfügen</span>' + ic('next'), 'cell') + '</div>' +
+      '<p class="foot">' + (A.me() ? 'Eine Kopie zum Aufheben.' : 'Alles liegt nur auf diesem Gerät. So kommt es auf ein anderes: hier kopieren, dort einfügen.') + ' Gleiche Namen gelten als dieselbe Person.</p>' +
+      (installer ? '<h2>App</h2><div class="list">' + btn('install', '', '<span>App installieren</span>' + ic('next'), 'cell') + '</div>' : '') + '<div class="list">' + btn('view', 'privacy', '<span>Datenschutz</span>' + ic('next'), 'cell') + '</div></main>' + tabs();
   }
 
   /* ---------- Installieren und Zurück-Taste (Android) ---------- */
@@ -2010,8 +2351,9 @@ textarea{width:100%;height:170px;border:0;border-radius:20px;background:var(--fi
     } catch (e) { /* Verlauf gesperrt: Dann verhält sich Zurück wie im Browser üblich */ }
   }
   function goBack() {
-    if (ui.modal) ui.modal = null;
+    if (ui.modal) { if (!ui.modal.must) ui.modal = null; }
     else if (ui.detail || ui.player) act.back();
+    else if (ui.view === 'round' || ui.view === 'privacy') act.view('settings');
     else if (ui.view === 'train') { if (drill.over) act.drillfinish(); else act.drillmenu(); }
     else if (ui.view !== 'game') act.view('home');
     else if (state.winner >= 0) act.finish();
@@ -2142,6 +2484,7 @@ textarea{width:100%;height:170px;border:0;border-radius:20px;background:var(--fi
   }
   /* Einladungslink: ...#raum=CODE */
   function invited() {
+    if (R.invited()) return true;
     var m = /^#raum=([A-Za-z0-9]{8})$/.exec(location.hash);
     if (!m || room) return false;
     history.replaceState(null, '', location.pathname + location.search);
@@ -2431,7 +2774,8 @@ textarea{width:100%;height:170px;border:0;border-radius:20px;background:var(--fi
   }
   /* Neue Mitspieler aus Online-Spielen, die jemandem auf der Liste ähneln */
   function checkNew() {
-    if (ui.modal || !ui.unsure || !ui.unsure.length) return;
+    if (ui.modal) return;
+    if (!ui.unsure || !ui.unsure.length) return R.check(askTwin);
     var p = S.rootOf(db.players, ui.unsure[0]), hit = p && S.lookalike(db, p.name, p.id);
     ui.unsure.shift();
     if (!hit) return checkNew();
@@ -2538,7 +2882,7 @@ textarea{width:100%;height:170px;border:0;border-radius:20px;background:var(--fi
     theme(); ambient();
     var sheet = el.querySelector('.sheet.bots'), down = sheet ? sheet.scrollTop : 0;
     var y = ui.view === 'game' ? 0 : (el.querySelector('.people') || {}).scrollLeft;
-    el.innerHTML = (ui.view === 'game' && state ? game() : ui.view === 'stats' ? stats() : ui.view === 'settings' ? settings() : ui.view === 'online' ? online() : ui.view === 'tour' && db.tour ? tour() : ui.view === 'practice' ? practice() : ui.view === 'train' && drill ? training() : home()) + modal();
+    el.innerHTML = (ui.view === 'game' && state ? game() : ui.view === 'stats' ? stats() : ui.view === 'settings' ? settings() : ui.view === 'online' ? online() : ui.view === 'tour' && db.tour ? tour() : ui.view === 'practice' ? practice() : ui.view === 'train' && drill ? training() : R.page(ui.view) || home()) + modal();
     if (y && el.querySelector('.people')) el.querySelector('.people').scrollLeft = y;
     if (down && (sheet = el.querySelector('.sheet.bots'))) sheet.scrollTop = down;
     fit(); motion(); botNext();
@@ -2670,7 +3014,7 @@ textarea{width:100%;height:170px;border:0;border-radius:20px;background:var(--fi
       ui.unsure = (ui.unsure || []).concat(fresh.map(function (p) { return p.id; }));
     }
     db.history.push({ id: g.id, at: g.at, cfg: cfg, events: g.events, winner: s.winner, stats: s.players.map(function (p) { return p.st; }) });
-    save();
+    save(); R.sync();
     return true;
   }
   function archive() {
@@ -2831,18 +3175,27 @@ textarea{width:100%;height:170px;border:0;border-radius:20px;background:var(--fi
       archive(); leave(); if (t) toTour(); else if (bots) toPractice(); else home_();
     },
     detail: function (v) { ui.detail = v; window.scrollTo(0, 0); }, player: function (v) { ui.player = v; window.scrollTo(0, 0); },
-    back: function () { ui.detail = ui.player = null; },
+    back: function () { if (ui.view === 'round' || ui.view === 'privacy') return act.view('settings'); ui.detail = ui.player = null; },
     delmatch: function (id) {
-      ask('Spiel löschen?', [['Löschen', function () { db.history = db.history.filter(function (m) { return m.id !== id; }); ui.detail = null; save(); }, 'danger'], cancel()], { text: 'Es verschwindet auch aus der Statistik.' });
+      if (!A.mayDelete(id)) return ask('Das Spiel gehört der Runde', [['OK', function () {}]], { text: 'Löschen kann es nur, wer es eingetragen hat, oder wer die Runde leitet.' });
+      ask('Spiel löschen?', [['Löschen', function () { db.history = db.history.filter(function (m) { return m.id !== id; }); ui.detail = null; save(); A.deleted(id); R.sync(); }, 'danger'], cancel()], { text: 'Es verschwindet auch aus der Statistik' + (A.me() ? ', bei allen in der Runde.' : '.') });
     },
     twin: function (id) {
       var p = byId(id), list = visible().filter(function (q) { return q !== p; }), free = list.filter(function (q) { return !S.met(db, id, q.id); });
       ask('Wer ist ' + p.name + ' wirklich?', [cancel()], { text: free.length ? 'Alle Spiele von ' + p.name + ' zählen dann für diesen Spieler. Du kannst es später wieder trennen.' : 'Hier kommt niemand infrage.' + (list.length ? ' Wer schon gegen ' + p.name + ' gespielt hat, ist jemand anderes.' : ''),
         html: free.length ? '<div class="list pick">' + free.map(function (q) { return btn('merge', q.id, avatar(q) + '<span class="txt pad-l"><b>' + esc(q.name) + '</b></span>', 'cell'); }).join('') + '</div>' : '' });
     },
-    merge: function (id) { ui.modal = null; if (S.merge(db, ui.player, id)) { ui.player = byId(id).id; save(); window.scrollTo(0, 0); } },
+    merge: function (id) {
+      var from = ui.player;
+      ui.modal = null;
+      /* Wen die Runde kennt, führt der Server zusammen, damit es auf allen Geräten gilt */
+      if (A.known(from) && A.known(id)) return R.change('merge', { id: from, into: id }, function () { ui.player = byId(id).id; });
+      if (A.known(from)) { var t = from; from = id; id = t; }
+      if (S.merge(db, from, id)) { ui.player = byId(id).id; save(); window.scrollTo(0, 0); R.sync(); }
+    },
     unmerge: function (id) {
       var p = db.players.filter(function (q) { return q.id === id; })[0];
+      if (A.known(id)) return R.change('merge', { id: id, into: null });
       delete p.into; p.hidden = false; p.name = S.freeName(db, p.name, p.id); save();
     },
     hide: function (id) {
@@ -2879,6 +3232,10 @@ textarea{width:100%;height:170px;border:0;border-radius:20px;background:var(--fi
     }
   };
 
+  /* Profil und Runde, siehe round.js */
+  R.init({ db: db, ui: ui, save: save, render: render, ask: ask, btn: btn, ic: ic, esc: esc, avatar: avatar, tabs: tabs, backBar: backBar, byId: byId, visible: visible, cancel: cancel, page: PAGE });
+  Object.assign(act, R.act);
+
   el.addEventListener('click', function (e) {
     var b = e.target.closest('[data-a]');
     if (!b && e.target.classList.contains('veil') && !ui.modal.row && !ui.modal.must) { ui.modal = null; return render(); }
@@ -2894,12 +3251,14 @@ textarea{width:100%;height:170px;border:0;border-radius:20px;background:var(--fi
   });
   el.addEventListener('submit', function (e) {
     e.preventDefault();
+    if (R.submit(e.target)) return render();
     var name = S.cleanName(e.target.n.value);
     if (!name) return;
     if (e.target.classList.contains('join')) { joinRoom(name); return render(); }
     var twin = db.players.filter(function (p) { return p.name.toLowerCase() === name.toLowerCase(); })[0], hit = twin && byId(twin.id);
     if (e.target.classList.contains('rename')) {
       var me = byId(ui.player);
+      if ((!hit || hit === me) && A.known(me.id)) return R.change('rename', { id: me.id, name: name }), render();
       if (!hit || hit === me) me.name = name;
       else if (S.met(db, me.id, hit.id)) ask('Den Namen gibt es schon', [['OK', function () {}]], { text: 'Die beiden haben schon gegeneinander gespielt, also braucht jeder einen eigenen Namen.' });
       else askTwin(name, hit, function () { act.merge(hit.id); }, function () {});
@@ -2933,8 +3292,8 @@ textarea{width:100%;height:170px;border:0;border-radius:20px;background:var(--fi
     else return;
     e.preventDefault(); render();
   });
-  document.addEventListener('visibilitychange', function () { wake(); if (room && !document.hidden) room.wake(); });
-  window.addEventListener('online', function () { if (room) room.wake(); });
+  document.addEventListener('visibilitychange', function () { wake(); if (room && !document.hidden) room.wake(); if (!document.hidden) R.sync(); });
+  window.addEventListener('online', function () { if (room) room.wake(); R.sync(); });
   window.addEventListener('hashchange', function () { if (ui.view !== 'game' && ui.view !== 'train' && invited()) render(); });
 
   if ('serviceWorker' in navigator && location.protocol === 'https:' && document.querySelector('link[rel=manifest]')) {
