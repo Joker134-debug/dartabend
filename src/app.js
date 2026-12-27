@@ -1,7 +1,7 @@
 /* Oberfläche. Zeichnet bei jeder Aktion den aktuellen Bildschirm neu. */
 (function () {
   'use strict';
-  var E = window.Engine, S = window.Store, N = window.Net, root = document.documentElement, el = document.getElementById('app'), bg = document.getElementById('bg');
+  var E = window.Engine, S = window.Store, N = window.Net, B = window.Bot, root = document.documentElement, el = document.getElementById('app'), bg = document.getElementById('bg');
   var db = S.load(), saveFailed = false;
   var ui = { view: 'home', num: '', mult: 'S', msg: '', modal: null, detail: null, player: null, toast: null, hits: [], fx: null };
   var state = null, room = null, toastTimer = 0, lock = null, roll = 0;
@@ -28,6 +28,7 @@
     del: '<path d="M9 5h10a2 2 0 0 1 2 2v10a2 2 0 0 1-2 2H9l-6-7zM12 9.5l5 5M17 9.5l-5 5"/>',
     shuffle: '<path d="M3 7h4l9 10h5M3 17h4l3-3.300M13 10.300 16 7h5M18 4l3 3-3 3M18 14l3 3-3 3"/>',
     rotate: '<path d="M20 11a8 8 0 1 0-2 6M20 5v6h-6"/>',
+    bot: '<rect x="4.500" y="8" width="15" height="11" rx="3.500"/><path d="M12 8V4.500M9 13v1.500M15 13v1.500"/>',
     trophy: '<path d="M7 4h10v6a5 5 0 0 1-10 0zM7 6H3.500c0 3 1.500 5 4 5M17 6h3.500c0 3-1.500 5-4 5M12 15v4M8 20h8"/>'
   };
   function ic(n) { return '<svg class="ic" viewBox="0 0 24 24" aria-hidden="true">' + ICONS[n] + '</svg>'; }
@@ -43,13 +44,15 @@
       (at < 0 ? '' : '<i class="thumb" style="width:calc((100% - 6px)/' + options.length + ');left:calc(3px + (100% - 6px)/' + options.length + '*' + at + ')"></i>') + h + '</div>';
   }
   function save() { saveFailed = !S.save(db); }
-  function byId(id) { return db.players.filter(function (p) { return p.id === id; })[0]; }
+  function isBot(id) { return !!B.levelOf(id); }
+  function byId(id) { return isBot(id) ? { id: id, name: 'Computer' } : db.players.filter(function (p) { return p.id === id; })[0]; }
   function nameOf(p) { var x = byId(p.id); return x ? x.name : p.name; }
 
   /* Jeder Spieler hat eine feste Farbe: hell für Flächen, dunkel für den Verlauf */
   var COLORS = [['10,125,255', '0,74,200'], ['255,55,95', '196,12,60'], ['32,166,84', '8,108,52'], ['255,122,20', '196,72,0'],
     ['168,80,240', '110,32,186'], ['14,154,178', '4,96,120'], ['104,98,245', '62,52,200'], ['196,142,0', '136,92,0']];
   function colorOf(id) {
+    if (isBot(id)) return ['112,116,136', '62,66,84'];
     function at(ps) { return ps.map(function (p) { return p.id; }).indexOf(id); }
     var i = at(db.players), guests = state ? state.players : ui.lobby ? ui.lobby.players : room && room.players ? room.players() : [];
     return COLORS[(i >= 0 ? i : db.players.length + Math.max(0, at(guests))) % COLORS.length];
@@ -59,7 +62,7 @@
     var w = name.split(' ');
     return Array.from(w[0])[0].toUpperCase() + (w[1] ? Array.from(w[w.length - 1])[0].toUpperCase() : '');
   }
-  function avatar(p) { return '<span class="avatar" style="' + tint(p.id) + '" aria-hidden="true">' + esc(initials(nameOf(p))) + '</span>'; }
+  function avatar(p) { return '<span class="avatar" style="' + tint(p.id) + '" aria-hidden="true">' + (isBot(p.id) ? ic('bot') : esc(initials(nameOf(p)))) + '</span>'; }
 
   function cfgText(c) {
     var t = c.game === 'x01'
@@ -115,17 +118,22 @@
     return '<div class="step"><b>' + v + '</b><div>' + btn('dec', k, ic('minus'), '', ' aria-label="' + (k === 'legs' ? 'Legs' : 'Sätze') + ' weniger"' + (v <= 1 ? ' disabled' : '')) +
       btn('inc', k, ic('plus'), '', ' aria-label="' + (k === 'legs' ? 'Legs' : 'Sätze') + ' mehr"' + (v >= 15 ? ' disabled' : '')) + '</div></div>';
   }
-  function people() {
+  function people(local) {
+    var bot = botPick();
     return '<div class="people">' + db.players.filter(function (p) { return !p.hidden; }).map(function (p) {
       var i = db.picked.indexOf(p.id);
       return btn('pick', p.id, avatar(p) + (i >= 0 ? '<i>' + (i + 1) + '</i>' : '') + '<span>' + esc(p.name) + '</span>', 'person' + (i >= 0 ? ' on' : ''), ' style="' + tint(p.id) + '" aria-pressed="' + (i >= 0) + '"');
-    }).join('') + btn('add', '', '<span class="avatar">' + ic('plus') + '</span><span>Neu</span>', 'person new', ' aria-label="Spieler hinzufügen"') + '</div>';
+    }).join('') + btn('add', '', '<span class="avatar">' + ic('plus') + '</span><span>Neu</span>', 'person new', ' aria-label="Spieler hinzufügen"') +
+      (local ? btn('bot', '', avatar({ id: bot || 'bot-45', name: 'Computer' }) + (bot ? '<i>' + (db.picked.indexOf(bot) + 1) + '</i>' : '') + '<span>Computer</span>', 'person' + (bot ? ' on' : ''), ' style="' + tint('bot-45') + '" aria-pressed="' + !!bot + '"') : '') + '</div>';
   }
+  function botPick() { return db.picked.filter(isBot)[0]; }
+  function humans() { return db.picked.filter(function (id) { return !isBot(id); }); }
   function home() {
     var c = db.setup, cur = db.current, n = db.picked.length;
     return '<main class="page home"><div class="hero">' + window.Board.svg(false) + '</div><div class="setup"><h1>Neues Spiel</h1>' +
       (cur ? btn('resume', '', '<span class="avatars">' + cur.cfg.players.slice(0, 4).map(avatar).join('') + '</span><span class="txt"><b>Weiterspielen</b><small>' + esc(cur.cfg.players.map(nameOf).join(' gegen ')) + '</small></span>' + ic('next'), 'resume glass') : '') +
-      '<h2>Spieler</h2>' + people() +
+      '<h2>Spieler</h2>' + people(true) +
+      (botPick() ? '<div class="list">' + cell('Stärke', seg('level', B.levelOf(botPick()), [[30, 'Leicht'], [45, 'Mittel'], [60, 'Stark'], [80, 'Profi']], 'Stärke des Computers'), 'wideseg') + '</div>' : '') +
       (n > 1 ? '<div class="chips">' + btn('shuffle', '', ic('shuffle') + 'Auslosen') + btn('rotate', '', ic('rotate') + 'Reihenfolge drehen') + '</div>' : '') +
       '<h2>Spiel</h2><div class="modes">' + [[301, '301'], [501, '501'], [701, '701'], ['cricket', 'Cricket']].map(function (m) {
         var on = String(m[0]) === String(c.game === 'cricket' ? 'cricket' : c.start);
@@ -136,7 +144,7 @@
           cell('Anfang', seg('in', c.in, [['single', 'Straight'], ['double', 'Double']], 'Anfang'))
         : cell('Regel', seg('variant', c.variant, [['standard', 'Standard'], ['cutthroat', 'Cut-Throat']], 'Regel'))) +
       cell('Legs zum Satz', stepper('legs', c.legs)) + cell('Sätze zum Sieg', stepper('sets', c.sets)) + '</div>' +
-      (N.available() ? '<div class="list">' + btn('view', 'online', '<span>Online gegen Freunde</span>' + ic('next'), 'cell') + '</div>' : '') +
+      '<div class="list">' + btn('tour', '', '<span>' + (db.tour ? 'Turnier fortsetzen' : 'Turnier, jeder gegen jeden') + '</span>' + ic('next'), 'cell') + (N.available() ? btn('view', 'online', '<span>Online gegen Freunde</span>' + ic('next'), 'cell') : '') + '</div>' +
       '<div class="go">' + btn('start', '', n ? 'Spiel starten' : 'Erst Spieler auswählen', 'primary big', n ? '' : ' disabled') + '</div>' +
       (saveFailed ? '<p class="warn">Dieser Browser speichert nichts. Nach dem Schließen sind Namen und Statistik weg.</p>' : '') + '</div></main>' + tabs();
   }
@@ -148,6 +156,7 @@
   function settings() {
     return '<main class="page narrow"><h1>Einstellungen</h1><h2>Darstellung</h2>' + seg('theme', db.settings.theme, [['auto', 'Automatisch'], ['light', 'Hell'], ['dark', 'Dunkel']], 'Darstellung') +
       '<h2>Im Spiel</h2><div class="list">' + sw('voice', 'Punkte ansagen') + sw('askDoubles', 'Nach Pfeilen auf Doppel fragen') + '</div><p class="foot">Die Frage nach den Doppelpfeilen kommt nur bei Eingabe als Summe und macht die Doppelquote genau.</p>' +
+      (navigator.wakeLock ? '' : '<p class="foot">Dieses Gerät kann den Bildschirm nicht von selbst anlassen. Stell dafür in den Geräte-Einstellungen unter „Anzeige &amp; Helligkeit“ die automatische Sperre auf „Nie“.</p>') +
       '<h2>Daten</h2><div class="list">' + btn('export', '', '<span>Daten kopieren</span>' + ic('next'), 'cell') + btn('import', '', '<span>Daten einfügen</span>' + ic('next'), 'cell') + '</div>' +
       '<p class="foot">Alles liegt nur auf diesem Gerät. So kommt es auf ein anderes: hier kopieren, dort einfügen. Gleiche Namen werden zusammengeführt.</p></main>' + tabs();
   }
@@ -164,9 +173,11 @@
   function net() { return db.current && db.current.net; }
   function isGuest() { return !!net() && net().role === 'guest'; }
   function isMine(id) { return !net() || net().me.some(function (p) { return p.id === id; }); }
-  function mayThrow() { return !net() || (isMine(state.players[state.turn].id) && !ui.sent && (!isGuest() || !!room && room.online)); }
+  function botTurn() { return !!state && !net() && state.winner < 0 && isBot(state.players[state.turn].id); }
+  function mayThrow() { return !net() ? !botTurn() : isMine(state.players[state.turn].id) && !ui.sent && (!isGuest() || !!room && room.online); }
   function mayUndo() {
     if (!db.current.events.length) return false;
+    if (!net() && !state.legNo && !state.players.some(function (p, i) { return !isBot(p.id) && (p.visits || (i === state.turn && state.visit.darts.length)); })) return false;
     return !net() || (isMine(N.lastBy(db.current)) && !ui.sent && (!isGuest() || !!room && room.online));
   }
   function code(c) { return c.slice(0, 4) + ' ' + c.slice(4); }
@@ -180,11 +191,12 @@
   }
   function waiting() {
     var p = state.players[state.turn], d = state.visit.darts, me = isMine(p.id);
+    if (botTurn()) return slots() + '<div class="boardpad watch">' + window.Board.svg(false, ui.hits) + '</div><p class="hint">Der Computer wirft.</p>';
     return '<div class="wait" style="' + tint(p.id) + '">' + avatar(p) + '<b>' + esc(nameOf(p)) + (me ? ' ist dran' : ' wirft') + '</b><span>' +
       (d.length ? d.map(E.dartLabel).join(', ') : me ? 'Einen Moment …' : 'Die Eingabe kommt vom anderen Gerät.') + '</span></div>';
   }
   function online() {
-    var ready = db.picked.length > 0, h = '<main class="page narrow">';
+    var ready = humans().length > 0, h = '<main class="page narrow">';
     if (!room) {
       return h + '<h1>Online spielen</h1><p class="foot">Einer eröffnet einen Raum und schickt den anderen den Code. Jeder trägt auf seinem Gerät die eigenen Würfe ein.</p>' +
         '<h2>Wer wirft an diesem Gerät?</h2>' + people() +
@@ -208,7 +220,7 @@
     if (c.game === 'x01') { r.start = c.start; r.in = c.in; r.out = c.out; } else r.variant = c.variant;
     return r;
   }
-  function myPlayers() { return db.picked.map(function (id) { return { id: id, name: byId(id).name }; }); }
+  function myPlayers(local) { return (local ? db.picked : humans()).map(function (id) { return { id: id, name: byId(id).name }; }); }
   function plain(g) { return { id: g.id, at: g.at, cfg: g.cfg, events: g.events }; }
   /* Nur neu zeichnen, wenn dabei keine angefangene Eingabe verloren geht */
   function refresh() {
@@ -275,13 +287,14 @@
   /* ---------- Spiel ---------- */
   function game() {
     if (state.winner >= 0) return result();
-    var c = state.cfg, t = ui.toast;
-    return '<div class="game"><header class="bar-top">' + btn('menu', '', ic('more'), 'round glass', ' aria-label="Menü"') + '<span class="title">' + esc(cfgText(c)) + '</span>' +
+    var c = state.cfg, t = ui.toast, h;
+    h = '<div class="game"><header class="bar-top">' + btn('menu', '', ic('more'), 'round glass', ' aria-label="Menü"') + '<span class="title">' + esc(cfgText(c)) + '</span>' +
       btn('undo', '', ic('undo'), 'round glass', ' aria-label="Rückgängig"' + (mayUndo() ? '' : ' disabled')) + '</header>' +
       '<div class="scores n' + state.players.length + (c.game === 'cricket' ? ' crick' : '') + '">' + (c.game === 'x01' ? x01Cards() : cricketTable()) + '</div>' +
       '<div class="pad glass">' + netLine() + (mayThrow() ? slots() + (c.game === 'x01' ? x01Pad() : cricketPad()) : waiting()) + '</div>' +
-      (ui.fx === '180' ? '<div class="boom" style="' + tint(state.players[state.last.player].id) + '" aria-hidden="true"><b>180</b></div>' : '') +
-      (t ? '<div class="toast" role="status">' + avatar(t.who) + '<span>' + esc(t.text) + '</span></div>' : '') + '</div>';
+      (t ? '<div class="toast' + (t.seen ? '' : ' pop') + '" role="status">' + avatar(t.who) + '<span>' + esc(t.text) + '</span></div>' : '') + '</div>';
+    if (t) t.seen = true;
+    return h;
   }
   function pips(label, n, of) {
     if (of > 5) return '<span>' + label + ' <b>' + n + '</b></span>';
@@ -300,6 +313,8 @@
       return '<span><b>' + (l.bust ? '×' : l.pts) + '</b><i style="height:' + Math.max(6, Math.round(l.pts / 180 * 100)) + '%"></i></span>';
     }).join('') + '</div>';
   }
+  /* Madhouse: 2 Rest, nur noch die Doppel-1 hilft */
+  function madhouse(p) { return state.cfg.game === 'x01' && state.cfg.out !== 'single' && p.open && p.score === 2; }
   function x01Cards() {
     return state.players.map(function (p, i) {
       var on = i === state.turn, left = 3 - (on ? state.visit.darts.length : 0);
@@ -307,7 +322,7 @@
       return '<article class="card glass' + (on ? ' on' : '') + '" style="' + tint(p.id) + '"' + (on ? ' aria-current="true"' : '') + '><header>' + avatar(p) + '<h2>' + esc(nameOf(p)) + '</h2>' +
         (i === state.starter ? '<em title="hat das Leg begonnen" aria-label="hat das Leg begonnen"></em>' : '') + '<div class="legs">' + legsText(p) + '</div></header>' +
         '<div class="mid"><div class="left">' + p.score + '</div>' + trend(i) + '</div>' +
-        '<div class="way">' + (way ? way.map(function (d) { return '<b>' + E.dartLabel(d) + '</b>'; }).join('') : !p.open ? '<small>Doppel zum Reinkommen</small>' : '') + '</div>' +
+        '<div class="way">' + (madhouse(p) ? '<b class="mad">Madhouse</b>' : '') + (way ? way.map(function (d) { return '<b>' + E.dartLabel(d) + '</b>'; }).join('') : !p.open ? '<small>Doppel zum Reinkommen</small>' : '') + '</div>' +
         '<footer><span><small>Average</small><b>' + dec(E.avg(p.st.pts, p.st.darts)) + '</b></span><span><small>Letzte</small><b>' + (lv ? (lv.bust ? 'Bust' : lv.pts) : '–') + '</b></span><span class="lg"><small>Pfeile</small><b>' + p.legDarts + '</b></span></footer></article>';
     }).join('');
   }
@@ -329,6 +344,10 @@
   }
   function slots() {
     var d = state.visit.darts, h = '', who = '<span>' + esc(nameOf(state.players[state.turn])) + '</span>';
+    if (ui.num) {
+      var c = E.checkSum(state, +ui.num);
+      who = '<span class="soon">' + (c.error ? 'Geht nicht' : c.bust ? 'Überworfen' : c.win ? 'Ausgemacht!' : 'Dann Rest ' + c.left) + '</span>';
+    }
     if (state.cfg.game === 'x01' && db.settings.input === 'sum' && !d.length) {
       return '<div class="entry">' + (ui.msg ? '<p class="msg" role="alert">' + esc(ui.msg) + '</p>' : who) + '<output class="' + (ui.num ? '' : 'empty') + '">' + (ui.num || '0') + '</output></div>';
     }
@@ -371,24 +390,99 @@
     return (ui.fx === 'win' ? confetti() : '') + '<main class="page narrow result"><div class="winner" style="' + tint(w.id) + '">' + avatar(w) + '<span>' + (duo ? 'Sieg für' : 'Geschafft') + '</span><h1>' + esc(nameOf(w)) + '</h1>' +
       (duo ? '<div class="tally">' + tally + '</div>' : '') + '<p>' + esc(cfgText(c)) + '</p></div>' +
       compare(c.game, state.players, state.players.map(function (p) { return p.st; })) +
-      (isGuest() ? '<p class="foot center">' + (room ? 'Eine Revanche startet, wer den Raum eröffnet hat.' : 'Der Raum ist geschlossen.') + '</p><div class="go">' + btn('finish', '', 'Fertig', 'primary big') + '</div>'
+      bests() +
+      (tourGame() ? '<div class="go">' + btn('finish', '', 'Weiter im Turnier', 'primary big') + '</div>' : isGuest() ? '<p class="foot center">' + (room ? 'Eine Revanche startet, wer den Raum eröffnet hat.' : 'Der Raum ist geschlossen.') + '</p><div class="go">' + btn('finish', '', 'Fertig', 'primary big') + '</div>'
         : '<div class="go two">' + btn('finish', '', 'Fertig', 'big') + btn('rematch', '', 'Revanche', 'primary big') + '</div>') +
       (mayUndo() ? '<div class="center">' + btn('undo', '', 'Letzte Eingabe zurücknehmen', 'link') + '</div>' : '') + '</main>';
   }
 
+  /* Neue persönliche Bestwerte in diesem Spiel. Erst ab dem zweiten Spiel, sonst wäre alles ein Rekord. */
+  function bests() {
+    if (state.cfg.game !== 'x01') return '';
+    var rows = [];
+    state.players.forEach(function (p) {
+      if (isBot(p.id) || !byId(p.id)) return;
+      var hf = 0, best = 0, av = 0, n = 0;
+      db.history.forEach(function (m) {
+        if (m.cfg.game !== 'x01' || m.id === db.current.id) return;
+        m.cfg.players.forEach(function (q, i) {
+          if (q.id !== p.id) return;
+          var t = m.stats[i];
+          n++; hf = Math.max(hf, t.hf); av = Math.max(av, E.avg(t.pts, t.darts));
+          if (m.cfg.start === state.cfg.start && t.best) best = best ? Math.min(best, t.best) : t.best;
+        });
+      });
+      if (!n) return;
+      var a = E.avg(p.st.pts, p.st.darts), got = [];
+      if (a > av) got.push('Bester Average ' + dec(a));
+      if (p.st.hf > hf) got.push('Höchstes Finish ' + p.st.hf);
+      if (best && p.st.best && p.st.best < best) got.push('Kürzestes Leg mit ' + p.st.best + ' Pfeilen');
+      if (got.length) rows.push('<div class="cell">' + avatar(p) + '<span class="txt pad-l"><b>' + esc(nameOf(p)) + '</b><small>' + got.join(', ') + '</small></span>' + ic('trophy') + '</div>');
+    });
+    return rows.length ? '<h2>Neue Bestwerte</h2><div class="list bests">' + rows.join('') + '</div>' : '';
+  }
+
+  /* ---------- Turnier ---------- */
+  function tourGame() { return db.tour && db.current ? db.tour.games.filter(function (g) { return g.id === db.current.id && !g.r; })[0] : null; }
+  /* Jeder gegen jeden nach dem Kreisverfahren, damit niemand lange warten muss */
+  function pairings(n) {
+    var ring = [], out = [];
+    for (var i = 0; i < n + n % 2; i++) ring.push(i);
+    for (var k = 1; k < ring.length; k++) {
+      for (var j = 0; j < ring.length / 2; j++) {
+        var a = ring[j], b = ring[ring.length - 1 - j];
+        if (a < n && b < n) out.push(k % 2 ? { a: a, b: b } : { a: b, b: a });
+      }
+      ring.splice(1, 0, ring.pop());
+    }
+    return out;
+  }
+  /* Tabelle: Siege, dann Leg-Differenz, dann direkter Vergleich */
+  function table(t) {
+    var rows = t.players.map(function (p, i) { return { i: i, p: p, n: 0, w: 0, d: 0 }; });
+    t.games.forEach(function (g) {
+      if (!g.r) return;
+      var a = rows[g.a], b = rows[g.b];
+      a.n++; b.n++; a.d += g.r[0] - g.r[1]; b.d += g.r[1] - g.r[0];
+      (g.w ? b : a).w++;
+    });
+    return rows.sort(function (x, y) {
+      var g = t.games.filter(function (g) { return g.r && ((g.a === x.i && g.b === y.i) || (g.a === y.i && g.b === x.i)); })[0];
+      return y.w - x.w || y.d - x.d || (g ? ((g.w ? g.b : g.a) === x.i ? -1 : 1) : 0) || x.i - y.i;
+    });
+  }
+  function tour() {
+    var t = db.tour, rows = table(t), next = t.games.filter(function (g) { return !g.r; })[0], left = t.games.filter(function (g) { return !g.r; }).length, top = rows[0].p;
+    function side(i) { return esc(nameOf(t.players[i])); }
+    return '<main class="page narrow">' + btn('view', 'home', ic('back'), 'round glass back', ' aria-label="Zurück"') + '<h1>Turnier</h1><p class="foot">' + esc(cfgText(t.cfg)) + (left ? ', noch ' + left + (left === 1 ? ' Spiel' : ' Spiele') : '') + '</p>' +
+      (next ? '<div class="list duel next"><small>Nächstes Spiel</small><div class="who">' + avatar(t.players[next.a]) + '<b>' + side(next.a) + '</b><b>' + side(next.b) + '</b>' + avatar(t.players[next.b]) + '</div>' + btn('tourplay', '', tourRunning() ? 'Weiterspielen' : 'Spiel starten', 'primary big') + '</div>'
+        : '<div class="winner champ" style="' + tint(top.id) + '">' + avatar(top) + '<span>Turniersieg für</span><h1>' + esc(nameOf(top)) + '</h1></div>') +
+      '<h2>Tabelle</h2><div class="list scroll"><table class="stats"><thead><tr><th></th><th>Spiele</th><th>Siege</th><th>Legs</th></tr></thead><tbody>' + rows.map(function (r, i) {
+        return '<tr><th><span class="tname">' + (i + 1) + '. ' + avatar(r.p) + esc(nameOf(r.p)) + '</span></th><td>' + r.n + '</td><td>' + r.w + '</td><td>' + (r.d > 0 ? '+' : r.d < 0 ? '−' : '') + Math.abs(r.d) + '</td></tr>';
+      }).join('') + '</tbody></table></div><h2>Spiele</h2><div class="list">' + t.games.map(function (g) {
+        return '<div class="cell"><span class="txt"><span>' + (g.r && !g.w ? '<b>' + side(g.a) + '</b>' : side(g.a)) + ' gegen ' + (g.r && g.w ? '<b>' + side(g.b) + '</b>' : side(g.b)) + '</span></span><b>' + (g.r ? g.r[0] + ' : ' + g.r[1] : '–') + '</b></div>';
+      }).join('') + '</div><div class="list">' + btn('tourend', '', left ? 'Turnier abbrechen' : 'Turnier beenden', 'cell danger') + '</div></main>' + tabs();
+  }
+  function tourRunning() { return !!tourGame(); }
+  function toTour() { ui.view = 'tour'; state = null; if (lock) { lock.release(); lock = null; } window.scrollTo(0, 0); }
+
   /* ---------- Statistik ---------- */
   function totals(id, g) {
-    var t = E.emptyStats(), games = 0, wins = 0, line = [];
+    var t = E.emptyStats(), games = 0, wins = 0, line = [], duels = Object.create(null);
     db.history.forEach(function (m) {
       if (m.cfg.game !== g) return;
       m.cfg.players.forEach(function (p, i) {
         if (p.id !== id) return;
         t = E.mergeStats(t, m.stats[i]);
         line.push(E.avg(m.stats[i].pts, m.stats[i].darts));
-        if (m.cfg.players.length > 1) { games++; if (m.winner === i) wins++; }
+        if (m.cfg.players.length > 1 && !m.cfg.players.some(function (q) { return isBot(q.id); })) { games++; if (m.winner === i) wins++; }
+        if (m.cfg.players.length === 2) {
+          var o = m.cfg.players[1 - i], d = duels[o.id] = duels[o.id] || { p: o, w: 0, l: 0 };
+          if (m.winner === i) d.w++; else d.l++;
+        }
       });
     });
-    return { t: t, games: games, wins: wins, line: line };
+    return { t: t, games: games, wins: wins, line: line, duels: duels };
   }
   function stats() {
     if (ui.detail) return detail();
@@ -414,12 +508,25 @@
       new Date(m.at).toLocaleString('de-DE', { dateStyle: 'medium', timeStyle: 'short' }) + ', ' + esc(cfgText(m.cfg)) + '</p>' +
       compare(m.cfg.game, m.cfg.players, m.stats) + '<div class="list">' + btn('delmatch', m.id, 'Spiel löschen', 'cell danger') + '</div></main>' + tabs();
   }
+  /* Siege gegen jeden einzelnen Gegner, nur Spiele zu zweit */
+  function balance(a, b) {
+    var all = Object.create(null);
+    [a, b].forEach(function (l) { Object.keys(l).forEach(function (k) {
+      var key = isBot(k) ? 'bot' : k, d = all[key] = all[key] || { p: l[k].p, w: 0, l: 0 };
+      d.w += l[k].w; d.l += l[k].l;
+    }); });
+    var rows = Object.keys(all).map(function (k) { return all[k]; }).sort(function (x, y) { return y.w + y.l - x.w - x.l; });
+    return rows.length ? '<h2>Direkte Duelle</h2><div class="list">' + rows.map(function (d) {
+      return '<div class="cell">' + avatar(d.p) + '<span class="txt pad-l">' + esc(nameOf(d.p)) + '</span><b class="score">' + d.w + ' : ' + d.l + '</b></div>';
+    }).join('') + '</div>' : '';
+  }
   function tile(label, v) { return '<div class="tile glass"><small>' + label + '</small><b>' + v + '</b></div>'; }
   function playerPage() {
     var p = byId(ui.player), x = totals(p.id, 'x01'), c = totals(p.id, 'cricket'), t = x.t, line = x.line.slice(-12), top = Math.max.apply(null, line.concat(1));
-    return '<main class="page narrow">' + backBar() + '<div class="profile">' + avatar(p) + '<div><h1>' + esc(p.name) + '</h1><p>' + (x.wins + c.wins) + ' von ' + (x.games + c.games) + (x.games + c.games === 1 ? ' Spiel' : ' Spielen') + ' gewonnen</p></div></div>' +
+    return '<main class="page narrow">' + backBar() + '<div class="profile">' + avatar(p) + '<div><h1>' + esc(p.name) + '</h1><p>' + (x.wins + c.wins) + ' von ' + (x.games + c.games) + (x.games + c.games === 1 ? ' Spiel' : ' Spielen') + ' gewonnen, ohne Computer</p></div></div>' +
       '<div class="tiles">' + tile('Average', t.darts ? dec(E.avg(t.pts, t.darts)) : '–') + tile('Doppelquote', pct(t.coH, t.coA)) + tile('180er', t.b180) + tile('Höchstes Finish', t.hf || '–') + '</div>' +
       (line.length > 1 ? '<h2>Average der letzten Spiele</h2><div class="list form" style="' + tint(p.id) + '">' + line.map(function (a) { return '<span><b>' + dec(a, 0) + '</b><i style="height:' + Math.round(100 * a / top) + '%"></i></span>'; }).join('') + '</div>' : '') +
+      balance(x.duels, c.duels) +
       '<h2>X01</h2>' + statTable('x01', [], [t]) + (c.t.darts ? '<h2>Cricket</h2>' + statTable('cricket', [], [c.t]) : '') +
       '<h2>Name</h2><form class="rename field"><input id="rename" name="n" maxlength="20" value="' + esc(p.name) + '" aria-label="Name"><button>Umbenennen</button></form>' +
       '<div class="list">' + btn('hide', p.id, 'Spieler entfernen', 'cell danger') + '</div></main>' + tabs();
@@ -508,13 +615,41 @@
     var f = document.activeElement, key = f && f.dataset && f.dataset.a ? '[data-a="' + f.dataset.a + '"][data-v="' + f.dataset.v + '"]' : null;
     theme(); ambient();
     var y = ui.view === 'game' ? 0 : (el.querySelector('.people') || {}).scrollLeft;
-    el.innerHTML = (ui.view === 'game' && state ? game() : ui.view === 'stats' ? stats() : ui.view === 'settings' ? settings() : ui.view === 'online' ? online() : home()) + modal();
+    el.innerHTML = (ui.view === 'game' && state ? game() : ui.view === 'stats' ? stats() : ui.view === 'settings' ? settings() : ui.view === 'online' ? online() : ui.view === 'tour' && db.tour ? tour() : home()) + modal();
     if (y && el.querySelector('.people')) el.querySelector('.people').scrollLeft = y;
-    fit(); motion();
+    fit(); motion(); botNext();
     ui.fx = null;
     if (ui.roll) { countDown(ui.roll[0], ui.roll[1], ui.roll[2]); ui.roll = null; }
     var next = ui.modal ? el.querySelector(ui.modal.focus || '.sheet button, .sheet textarea') : key && el.querySelector(key);
     if (next) next.focus({ preventScroll: true });
+  }
+
+  /* Bildschirmfüllende Einblendung. Liegt neben der Oberfläche und übersteht deshalb das Neuzeichnen. */
+  var splashEnd = 0;
+  function splash(html, id, ms) {
+    var box = document.getElementById('splash');
+    box.innerHTML = '<div class="boom" style="' + tint(id) + ';animation-duration:' + ms + 'ms">' + html + '</div>';
+    splashEnd = Date.now() + ms;
+    var now = box.firstChild;
+    setTimeout(function () { if (now.parentNode) now.parentNode.removeChild(now); }, ms);
+  }
+  function clearSplash() { document.getElementById('splash').innerHTML = ''; splashEnd = 0; }
+
+  /* Der Computer wirft Pfeil für Pfeil, macht Pause bei offenem Dialog und wartet Einblendungen ab */
+  var botTimer = 0;
+  function botNext() {
+    clearTimeout(botTimer);
+    if (ui.view !== 'game' || ui.modal || !botTurn()) return;
+    var first = !state.visit.darts.length;
+    botTimer = setTimeout(function () {
+      if (ui.view !== 'game' || ui.modal || !botTurn()) return;
+      var p = state.players[state.turn], d = B.dart(state, B.levelOf(p.id));
+      ui.hits = ui.hits.slice(0, state.visit.darts.length).concat({ x: d.x, y: d.y });
+      if (first) ui.hits = ui.hits.slice(-1);
+      commit(d.code);
+      if (state.last && !ui.toast && state.winner < 0 && state.cfg.game === 'x01') toast('Computer wirft ' + state.last.pts, p);
+      render();
+    }, Math.max(0, splashEnd - Date.now()) + (first ? 1100 : 750));
   }
 
   /* ---------- Spielzüge ---------- */
@@ -536,14 +671,17 @@
     ui.sent = true; room.play(db.current, ev);
   }
   function takeBack() {
-    db.current.events.pop(); state = E.replay(db.current.cfg, db.current.events); ui.hits.pop(); ui.msg = ''; ui.toast = null; closeAsk(); save();
+    /* Pfeile des Computers gehen mit zurück, bis wieder ein Mensch dran ist */
+    do { db.current.events.pop(); state = E.replay(db.current.cfg, db.current.events); } while (botTurn() && db.current.events.length);
+    clearSplash(); ui.hits.pop(); ui.msg = ''; ui.toast = null; closeAsk(); save();
   }
   function commit(ev) {
     var next, who = state.turn, before = state.players[who].score, wasLeg = state.legNo;
     try { next = E.replay(db.current.cfg, db.current.events.concat(ev)); } catch (e) { ui.msg = e.message; return false; }
     db.current.events.push(ev); state = next; ui.fx = null;
     if (state.cfg.game === 'x01' && state.legNo === wasLeg) ui.roll = [who, before, state.players[who].score]; ui.num = ''; ui.msg = ''; ui.mult = 'S'; ui.toast = null;
-    var l = state.last;
+    var l = state.last, hero = state.players[who];
+    if (navigator.vibrate) navigator.vibrate(8);
     if (l) {
       ui.hits = [];
       who = nameOf(state.players[l.player]);
@@ -554,10 +692,14 @@
         say('Leg für ' + who);
       } else if (l.bust) { toast(who + ' hat überworfen', state.players[l.player]); say('Überworfen'); }
       else if (x01) {
-        if (l.pts === 180) { ui.fx = '180'; toast('180 für ' + who, state.players[l.player]); }
+        if (l.pts === 180) { splash('<b>180</b>', state.players[l.player].id, 1600); toast('180 für ' + who, state.players[l.player]); }
         var p = state.players[state.turn];
         say(l.pts + (p.open && E.checkout(p.score, 3, state.cfg.out) ? '. ' + nameOf(p) + ', Rest ' + p.score : ''));
       }
+    }
+    if (before !== 2 && state.legNo === wasLeg && madhouse(hero)) {
+      splash('<p class="welcome"><span>WELCOME</span><span>WELCOME</span><span>MEINE FREUNDE</span><small>' + esc(nameOf(hero)) + ' ist im Madhouse</small></p>', hero.id, 3000);
+      say('Welcome, welcome, meine Freunde!');
     }
     save();
     return true;
@@ -612,6 +754,8 @@
     return true;
   }
   function archive() {
+    var g = tourGame();
+    if (g && state.winner >= 0) { g.r = state.players.map(function (p) { return p.st.legs; }); g.w = state.winner; }
     record(db.current, !!net());
     db.current = null; save();
   }
@@ -620,7 +764,7 @@
       navigator.wakeLock.request('screen').then(function (l) { if (lock) lock.release(); lock = l; }, function () {});
     }
   }
-  function home_() { if (room) room.close(); room = null; ui.view = 'home'; state = null; if (lock) { lock.release(); lock = null; } }
+  function home_() { clearSplash(); if (room) room.close(); room = null; ui.view = 'home'; state = null; if (lock) { lock.release(); lock = null; } }
   function cancel() { return ['Abbrechen', function () {}]; }
 
   var act = {
@@ -636,7 +780,7 @@
     inc: function (k) { db.setup[k]++; save(); }, dec: function (k) { db.setup[k]--; save(); },
     start: function () {
       if (room) { ui.view = 'online'; return; }
-      var cfg = Object.assign(setupCfg(), { players: myPlayers() });
+      var cfg = Object.assign(setupCfg(), { players: myPlayers(true) });
       if (db.current) return ask('Laufendes Spiel verwerfen?', [['Verwerfen und neu starten', function () { begin(cfg); }, 'primary'], cancel()], { text: 'Es fließt dann nicht in die Statistik ein.' });
       begin(cfg);
     },
@@ -679,6 +823,35 @@
         }, 'danger']], { text: 'Auf der Startseite bleibt das Spiel gespeichert.' });
     },
     add: addSheet,
+    bot: function () {
+      var b = botPick();
+      if (b) db.picked.splice(db.picked.indexOf(b), 1); else if (db.picked.length < 8) db.picked.push('bot-' + (db.setup.bot || 45));
+      save();
+    },
+    level: function (v) { db.picked[db.picked.indexOf(botPick())] = 'bot-' + v; db.setup.bot = +v; save(); },
+    tour: function () {
+      if (db.tour) return act.view('tour');
+      var ids = humans();
+      if (ids.length < 3) return ask('Turnier', [['OK', function () {}, 'primary']], { text: 'Wähle oben mindestens drei Spieler aus. Dann spielt jeder einmal gegen jeden, und die Tabelle führt sich von selbst.' });
+      var n = ids.length * (ids.length - 1) / 2;
+      ask('Turnier starten?', [['Turnier starten', function () {
+        db.tour = { players: myPlayers(), cfg: setupCfg(), games: pairings(ids.length) }; save(); toTour();
+      }, 'primary'], cancel()], { text: ids.length + ' Spieler, ' + n + ' Spiele, ' + cfgText(db.setup) + '. Der Computer spielt nicht mit.' });
+    },
+    tourplay: function () {
+      if (tourRunning()) return act.resume();
+      if (room) { ui.view = 'online'; return; }
+      discard(function () {
+        var t = db.tour, g = t.games.filter(function (x) { return !x.r; })[0];
+        begin(Object.assign({}, t.cfg, { players: [t.players[g.a], t.players[g.b]] })); g.id = db.current.id; save();
+      });
+    },
+    tourend: function () {
+      var open = db.tour.games.some(function (g) { return !g.r; });
+      var end = function () { if (tourRunning()) db.current = null; db.tour = null; save(); home_(); };
+      if (!open) return end();
+      ask('Turnier abbrechen?', [['Turnier abbrechen', end, 'danger'], ['Weiterspielen', function () {}]], { text: 'Die Tabelle geht verloren. Fertige Spiele bleiben in der Statistik.' });
+    },
     toggle: function (k) { db.settings[k] = !db.settings[k]; save(); if (k === 'voice') say('Ansage an'); },
     theme: function (v) { db.settings.theme = v; save(); },
     input: function (v) {
@@ -698,7 +871,7 @@
       if (info) ui.prev = plain(db.current);
       archive(); begin(c, info); if (room) room.publish();
     },
-    finish: function () { archive(); leave(); home_(); },
+    finish: function () { var t = !!tourGame(); archive(); leave(); if (t) toTour(); else home_(); },
     detail: function (v) { ui.detail = v; window.scrollTo(0, 0); }, player: function (v) { ui.player = v; window.scrollTo(0, 0); },
     back: function () { ui.detail = ui.player = null; },
     delmatch: function (id) {
@@ -748,6 +921,7 @@
       p = p.matrixTransform(svg.getScreenCTM().inverse());
       ui.hits = ui.hits.slice(0, state.visit.darts.length).concat({ x: p.x.toFixed(1), y: p.y.toFixed(1) });
     }
+    if (b.dataset.a !== 'm') clearSplash();
     act[b.dataset.a](b.dataset.v); render();
   });
   el.addEventListener('submit', function (e) {

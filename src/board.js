@@ -43,7 +43,7 @@
     (hits || []).forEach(function (p, i) {
       h += '<g class="b-hit" transform="translate(' + p.x + ' ' + p.y + ')"><circle r="10"/><text dy=".35em">' + (i + 1) + '</text></g>';
     });
-    if (!active) h += dart(-9, -101, 124, '#ff375f') + dart(1, -95, 98, '#ff9f0a') + dart(8, -102, 72, '#0a7dff');
+    if (!active && !hits) h += dart(-9, -101, 124, '#ff375f') + dart(1, -95, 98, '#ff9f0a') + dart(8, -102, 72, '#0a7dff');
     return h + '</svg>';
   }
   root.Board = { svg: svg };

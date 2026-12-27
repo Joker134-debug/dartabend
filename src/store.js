@@ -4,8 +4,8 @@
   var KEY = 'dart.v1';
 
   function fresh() {
-    return { v: 1, players: [], picked: [], current: null, history: [],
-      setup: { game: 'x01', start: 501, in: 'single', out: 'double', variant: 'standard', legs: 2, sets: 1 },
+    return { v: 1, players: [], picked: [], current: null, tour: null, history: [],
+      setup: { game: 'x01', start: 501, in: 'single', out: 'double', variant: 'standard', legs: 2, sets: 1, bot: 45 },
       settings: { input: 'sum', askDoubles: true, voice: false, theme: 'auto' } };
   }
 
@@ -20,6 +20,8 @@
 
   function whole(x, min, max) { return typeof x === 'number' && x % 1 === 0 && x >= min && x <= max; }
   function oneOf(x, list) { return list.indexOf(x) >= 0; }
+  /* Kennungen der Form bot-45 gehören dem Computergegner (src/bot.js) und nie einem Menschen */
+  function isBot(id) { return /^bot-/.test(id); }
   function goodId(x) { return typeof x === 'string' && /^[\w-]{1,40}$/.test(x); }
   function list(x) { return Array.isArray(x) ? x : []; }
 
@@ -88,16 +90,32 @@
   function among(l) { return function (x) { return oneOf(x, l); }; }
   function upTo15(x) { return whole(x, 1, 15); }
 
+  function human(p) { return !!p && !isBot(p.id); }
+  function cleanTour(t) {
+    var ps = t && cleanPlayers(t.players), cfg = ps && ps.length > 2 && ps.every(human) && cleanCfg(Object.assign({}, t.cfg, { players: ps }));
+    if (!cfg) return null;
+    delete cfg.players;
+    var n = ps.length, games = list(t.games).map(function (g) {
+      if (!g || !whole(g.a, 0, n - 1) || !whole(g.b, 0, n - 1) || g.a === g.b) return null;
+      var r = { a: g.a, b: g.b };
+      if (goodId(g.id)) r.id = g.id;
+      if (list(g.r).length === 2 && g.r.every(function (x) { return whole(x, 0, 999); }) && whole(g.w, 0, 1)) { r.r = g.r.slice(); r.w = g.w; }
+      return r;
+    });
+    return games.length === n * (n - 1) / 2 && games.every(Boolean) ? { players: ps, cfg: cfg, games: games } : null;
+  }
+
   function clean(raw) {
     var d = Object.assign(fresh(), raw), base = fresh();
-    d.players = list(raw.players).map(cleanPlayer).filter(Boolean);
+    d.players = list(raw.players).map(cleanPlayer).filter(human);
     d.history = list(raw.history).map(cleanMatch).filter(Boolean);
     d.picked = list(raw.picked).filter(function (id, i, all) {
-      return all.indexOf(id) === i && d.players.some(function (p) { return p.id === id; });
-    }).slice(0, 8);
+      return all.indexOf(id) === i && (/^bot-(30|45|60|80)$/.test(id) || d.players.some(function (p) { return p.id === id; }));
+    }).filter(function (id, i, all) { return !isBot(id) || all.filter(isBot)[0] === id; }).slice(0, 8);
+    d.tour = cleanTour(raw.tour);
     d.current = cleanCurrent(raw.current);
     d.setup = pickValid(base.setup, raw.setup, { game: among(['x01', 'cricket']), start: among([301, 501, 701]), in: among(['single', 'double']),
-      out: among(['single', 'double', 'master']), variant: among(['standard', 'cutthroat']), legs: upTo15, sets: upTo15 });
+      out: among(['single', 'double', 'master']), variant: among(['standard', 'cutthroat']), legs: upTo15, sets: upTo15, bot: among([30, 45, 60, 80]) });
     d.settings = pickValid(base.settings, raw.settings, { input: among(['sum', 'keys', 'board']), askDoubles: among([true, false]), voice: among([true, false]), theme: among(['auto', 'light', 'dark']) });
     return d;
   }
@@ -127,7 +145,7 @@
     if (!x || x.app !== 'dart' || !Array.isArray(x.players) || !Array.isArray(x.history)) throw new Error('Keine gültige Sicherung');
     var players = d.players.slice(), history = d.history.slice(), known = Object.create(null);
     history.forEach(function (h) { known[h.id] = true; });
-    x.players.map(cleanPlayer).filter(Boolean).forEach(function (p) {
+    x.players.map(cleanPlayer).filter(human).forEach(function (p) {
       var hit = players.filter(function (q) { return q.id === p.id || q.name.toLowerCase() === p.name.toLowerCase(); })[0];
       if (!hit) { hit = p; players.push(hit); }
       map[p.id] = hit.id;
