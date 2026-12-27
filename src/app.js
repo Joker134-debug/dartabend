@@ -9,6 +9,8 @@
 
   /* Ältere Geräte (vor Safari 16) bekommen dieselbe Oberfläche ohne Weichzeichner */
   if (!(window.CSS && CSS.supports && CSS.supports('container-type', 'inline-size'))) root.classList.add('lite');
+  /* Einfache Android-Handys ebenso, dort ruckelt der Weichzeichner */
+  if (/Android/.test(navigator.userAgent) && navigator.deviceMemory <= 4) root.classList.add('lite');
 
   /* ---------- Hilfen ---------- */
   function esc(t) {
@@ -159,8 +161,50 @@
       '<h2>Im Spiel</h2><div class="list">' + sw('voice', 'Punkte ansagen') + sw('askDoubles', 'Nach Pfeilen auf Doppel fragen') + '</div><p class="foot">Die Frage nach den Doppelpfeilen kommt nur bei Eingabe als Summe und macht die Doppelquote genau.</p>' +
       (navigator.wakeLock ? '' : '<p class="foot">Dieses Gerät kann den Bildschirm nicht von selbst anlassen. Stell dafür in den Geräte-Einstellungen unter „Anzeige &amp; Helligkeit“ die automatische Sperre auf „Nie“.</p>') +
       '<h2>Daten</h2><div class="list">' + btn('export', '', '<span>Daten kopieren</span>' + ic('next'), 'cell') + btn('import', '', '<span>Daten einfügen</span>' + ic('next'), 'cell') + '</div>' +
-      '<p class="foot">Alles liegt nur auf diesem Gerät. So kommt es auf ein anderes: hier kopieren, dort einfügen. Gleiche Namen werden zusammengeführt.</p></main>' + tabs();
+      '<p class="foot">Alles liegt nur auf diesem Gerät. So kommt es auf ein anderes: hier kopieren, dort einfügen. Gleiche Namen werden zusammengeführt.</p>' +
+      (installer ? '<h2>App</h2><div class="list">' + btn('install', '', '<span>App installieren</span>' + ic('next'), 'cell') + '</div>' : '') + '</main>' + tabs();
   }
+
+  /* ---------- Installieren und Zurück-Taste (Android) ---------- */
+  /* Chrome meldet hier, dass sich die App installieren lässt. Aus Samsung Internet heraus blockiert Play Protect das oft. */
+  var installer = null;
+  window.addEventListener('beforeinstallprompt', function (e) {
+    if (/SamsungBrowser/.test(navigator.userAgent)) return;
+    e.preventDefault(); installer = e;
+    if (ui.view === 'settings' && !ui.modal) render();
+  });
+  window.addEventListener('appinstalled', function () { installer = null; if (ui.view === 'settings' && !ui.modal) render(); });
+
+  /* Zurück schließt den Dialog oder führt eine Ansicht zurück, statt die App zu verlassen.
+     Dafür liegen Einträge im Verlauf auf Vorrat. Chrome überspringt Einträge, die ohne Antippen entstehen,
+     deshalb wird der Vorrat nur beim Antippen aufgefüllt. */
+  var STOCK = 3, unwinding = false, depth = depthNow();
+  function depthNow() { return history.state && history.state.depth || 0; }
+  function inside() { return !!ui.modal || ui.view !== 'home'; }
+  function stock() {
+    if (unwinding) return;
+    depth = depthNow();
+    try {
+      if (inside()) while (depth < STOCK) history.pushState({ depth: ++depth }, '');
+      else if (depth) { unwinding = true; history.go(-depth); }
+    } catch (e) { /* Verlauf gesperrt: Dann verhält sich Zurück wie im Browser üblich */ }
+  }
+  function goBack() {
+    if (ui.modal) ui.modal = null;
+    else if (ui.detail || ui.player) act.back();
+    else if (ui.view !== 'game') act.view('home');
+    else if (state.winner >= 0) act.finish();
+    else act.menu();
+  }
+  document.addEventListener('click', stock);
+  window.addEventListener('popstate', function () {
+    var before = depth;
+    depth = depthNow();
+    if (unwinding) { unwinding = false; return stock(); }
+    if (location.hash || depth >= before || !inside()) return;
+    goBack(); render();
+    if (!inside()) stock();
+  });
 
   /* ---------- Online ---------- */
   var PAGE = 'https://joker134-debug.github.io/dartabend/';
@@ -829,6 +873,7 @@
         }, 'danger']], { text: 'Auf der Startseite bleibt das Spiel gespeichert.' });
     },
     add: addSheet,
+    install: function () { var e = installer; installer = null; if (e) e.prompt(); },
     bot: function () {
       var b = botPick();
       if (b) db.picked.splice(db.picked.indexOf(b), 1); else if (db.picked.length < 8) db.picked.push('bot-' + (db.setup.bot || 45));
