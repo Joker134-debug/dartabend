@@ -58,7 +58,7 @@ test('Kaputter Speicher: App startet, Brauchbares bleibt, Original liegt als Kop
 
 test('Heiler Speicher wird unverändert geladen, ohne Kopie', () => {
   const x = { v: 1, players: P.map(p => ({ ...p, hidden: false })), picked: ['p1'], current: { id: 'c', at: 9, cfg: cfg({ start: 501 }), events: ['#60', 'T20'] }, history: [],
-    setup: { game: 'cricket', start: 701, in: 'double', out: 'master', variant: 'cutthroat', legs: 3, sets: 2 }, tour: null, settings: { input: 'board', askDoubles: false, voice: true, theme: 'dark' },
+    setup: { game: 'cricket', start: 701, in: 'double', out: 'master', variant: 'cutthroat', legs: 3, sets: 2 }, tour: null, settings: { input: 'board', askDoubles: false, voice: true, quips: false, theme: 'dark' },
     practice: { kind: 'clock', bots: ['bot-45'], first: 'me', field: 'T', bull: true, level: 'mixed', rounds: 20, current: null, log: [] } };
   const { S, mem } = app(x); a.deepEqual(plain(S.load()), x); a.equal(mem['dart.v1.defekt'], undefined);
 });
