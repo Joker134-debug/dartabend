@@ -5,7 +5,7 @@
 
   function fresh() {
     return { v: 1, players: [], picked: [], current: null, tour: null, history: [],
-      setup: { game: 'x01', start: 501, in: 'single', out: 'double', variant: 'standard', legs: 2, sets: 1, bot: 45 },
+      setup: { game: 'x01', start: 501, in: 'single', out: 'double', variant: 'standard', legs: 2, sets: 1 },
       settings: { input: 'sum', askDoubles: true, voice: false, theme: 'auto' } };
   }
 
@@ -110,12 +110,12 @@
     d.players = list(raw.players).map(cleanPlayer).filter(human);
     d.history = list(raw.history).map(cleanMatch).filter(Boolean);
     d.picked = list(raw.picked).filter(function (id, i, all) {
-      return all.indexOf(id) === i && (/^bot-(30|45|60|80)$/.test(id) || d.players.some(function (p) { return p.id === id; }));
-    }).filter(function (id, i, all) { return !isBot(id) || all.filter(isBot)[0] === id; }).slice(0, 8);
+      return all.indexOf(id) === i && (root.Bot.find(id) || d.players.some(function (p) { return p.id === id; }));
+    }).slice(0, 8);
     d.tour = cleanTour(raw.tour);
     d.current = cleanCurrent(raw.current);
     d.setup = pickValid(base.setup, raw.setup, { game: among(['x01', 'cricket']), start: among([301, 501, 701]), in: among(['single', 'double']),
-      out: among(['single', 'double', 'master']), variant: among(['standard', 'cutthroat']), legs: upTo15, sets: upTo15, bot: among([30, 45, 60, 80]) });
+      out: among(['single', 'double', 'master']), variant: among(['standard', 'cutthroat']), legs: upTo15, sets: upTo15 });
     d.settings = pickValid(base.settings, raw.settings, { input: among(['sum', 'keys', 'board']), askDoubles: among([true, false]), voice: among([true, false]), theme: among(['auto', 'light', 'dark']) });
     return d;
   }
