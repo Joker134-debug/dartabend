@@ -44,3 +44,8 @@ test('Treffen sich zwei zusammengeführte in einem Spiel, werden sie wieder getr
   const f = S.load(); f.players = P('Flo', 'Florian'); S.merge(f, 'flo', 'florian');
   S.addMatches(f, [game('g', 'Florian', 'Flo')]); a.equal(S.rootId(f.players, 'flo'), 'flo');
 });
+test('Im selben Turnier und als Computer: nicht zusammenführen', () => {
+  const S = app(), d = S.load(); d.players = P('Flo', 'Florian', 'Ben'); d.tour = { players: P('Flo', 'Florian', 'Ben') };
+  a.ok(!S.merge(d, 'flo', 'florian')); a.ok(!S.merge(d, 'bot-45', 'flo'));
+  S.addPlayers(d, [{ id: 'bot-45', name: 'Computer' }]); a.equal(d.players.length, 3);
+});

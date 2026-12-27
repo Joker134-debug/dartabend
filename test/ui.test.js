@@ -153,7 +153,7 @@ test('Doppelte Spieler: nachfragen, zusammenführen, trennen', async () => {
   await p.getByText('Flo klingt wie Florian').waitFor(); await p.shot('doppelt_frage'); await p.t('Ja, dieselbe Person');
   await p.fill('#newname', 'flo'); await p.t('Hinzufügen'); await p.getByText('Florian ist dabei.').waitFor();
   await p.fill('#newname', 'Flori'); await p.t('Hinzufügen'); await p.t('Nein, jemand anderes'); await p.t('Fertig');
-  a.equal(await p.locator('.person').count(), 4);
+  a.equal(await p.locator('.person').count(), 5, 'Florian, Ben, Flori, Neu, Computer');
   await p.locator('.person', { hasText: 'Flori' }).first().click(); await p.t('Spiel starten'); await p.t('Tasten');
   a.equal(await p.locator('.card').count(), 2);
   for (let l = 0; l < 2; l++) { for (let i = 0; i < 99 && !(await p.getByText('Sieg für').count()); i++) { const on = await p.locator('.card.on h2').textContent(); if (on === 'Ben') { for (let k = 0; k < 3; k++) await p.t('Daneben'); } else { const left = +(await p.locator('.card.on .left').textContent()); if (left === 501 || left === 321) for (let k = 0; k < 3; k++) { await p.t('Triple'); await p.t('T20'); } else { for (const [m, n] of [['Triple', 'T20'], ['Triple', 'T19'], ['Double', 'D12']]) { await p.t(m); await p.t(n); } break; } } } }

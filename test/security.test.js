@@ -58,6 +58,16 @@ test('Kaputter Speicher: App startet, Brauchbares bleibt, Original liegt als Kop
 
 test('Heiler Speicher wird unverändert geladen, ohne Kopie', () => {
   const x = { v: 1, players: P.map(p => ({ ...p, hidden: false })), picked: ['p1'], current: { id: 'c', at: 9, cfg: cfg({ start: 501 }), events: ['#60', 'T20'] }, history: [],
-    setup: { game: 'cricket', start: 701, in: 'double', out: 'master', variant: 'cutthroat', legs: 3, sets: 2 }, settings: { input: 'board', askDoubles: false, voice: true, theme: 'dark' } };
+    setup: { game: 'cricket', start: 701, in: 'double', out: 'master', variant: 'cutthroat', legs: 3, sets: 2, bot: 60 }, tour: null, settings: { input: 'board', askDoubles: false, voice: true, theme: 'dark' } };
   const { S, mem } = app(x); a.deepEqual(plain(S.load()), x); a.equal(mem['dart.v1.defekt'], undefined);
+});
+
+test('Turnier und Computer: Gültiges bleibt, Fremdes fliegt raus', () => {
+  const ps = [...P, { id: 'p3', name: 'Cem' }], rules = { game: 'x01', start: 501, in: 'single', out: 'double', legs: 1, sets: 1 };
+  const games = [{ a: 0, b: 1, id: 'g1', r: [1, 0], w: 0 }, { a: 0, b: 2 }, { a: 1, b: 2 }], ok = { players: ps, cfg: rules, games };
+  const load = o => plain(app({ v: 1, players: ps, picked: ['p1', 'bot-45', 'bot-80', 'bot-99'], history: [], ...o }).S.load());
+  a.deepEqual(load({ tour: ok }).tour, ok); a.deepEqual(load({}).picked, ['p1', 'bot-45']);
+  for (const t of [X, {}, { ...ok, games: games.slice(1) }, { ...ok, cfg: { ...rules, out: X } }, { ...ok, players: P }, { ...ok, games: [{ a: 0, b: 9 }, ...games.slice(1)] }]) a.equal(load({ tour: t }).tour, null);
+  a.deepEqual(load({ tour: { ...ok, games: [{ a: 0, b: 1, r: [X, 0], w: 0 }, ...games.slice(1)] } }).tour.games[0], { a: 0, b: 1 });
+  a.equal(load({ players: [...ps, { id: 'bot-45', name: 'Falsch' }] }).players.length, 3);
 });

@@ -4,8 +4,8 @@
   var KEY = 'dart.v1';
 
   function fresh() {
-    return { v: 1, players: [], picked: [], current: null, history: [],
-      setup: { game: 'x01', start: 501, in: 'single', out: 'double', variant: 'standard', legs: 2, sets: 1 },
+    return { v: 1, players: [], picked: [], current: null, tour: null, history: [],
+      setup: { game: 'x01', start: 501, in: 'single', out: 'double', variant: 'standard', legs: 2, sets: 1, bot: 45 },
       settings: { input: 'sum', askDoubles: true, voice: false, theme: 'auto' } };
   }
 
@@ -20,6 +20,8 @@
 
   function whole(x, min, max) { return typeof x === 'number' && x % 1 === 0 && x >= min && x <= max; }
   function oneOf(x, list) { return list.indexOf(x) >= 0; }
+  /* Kennungen der Form bot-45 gehören dem Computergegner (src/bot.js) und nie einem Menschen */
+  function isBot(id) { return /^bot-/.test(id); }
   function goodId(x) { return typeof x === 'string' && /^[\w-]{1,40}$/.test(x); }
   function list(x) { return Array.isArray(x) ? x : []; }
 
@@ -58,7 +60,7 @@
   /* Wer gegeneinander gespielt hat, ist nicht dieselbe Person */
   function met(d, a, b) {
     a = rootId(d.players, a); b = rootId(d.players, b);
-    return a !== b && d.history.concat(d.current || []).some(function (m) {
+    return a !== b && d.history.concat(d.current || [], d.tour ? { cfg: d.tour } : []).some(function (m) {
       var ids = m.cfg.players.map(function (p) { return rootId(d.players, p.id); });
       return ids.indexOf(a) >= 0 && ids.indexOf(b) >= 0;
     });
@@ -176,16 +178,32 @@
   function among(l) { return function (x) { return oneOf(x, l); }; }
   function upTo15(x) { return whole(x, 1, 15); }
 
+  function human(p) { return !!p && !isBot(p.id); }
+  function cleanTour(t) {
+    var ps = t && cleanPlayers(t.players), cfg = ps && ps.length > 2 && ps.every(human) && cleanCfg(Object.assign({}, t.cfg, { players: ps }));
+    if (!cfg) return null;
+    delete cfg.players;
+    var n = ps.length, games = list(t.games).map(function (g) {
+      if (!g || !whole(g.a, 0, n - 1) || !whole(g.b, 0, n - 1) || g.a === g.b) return null;
+      var r = { a: g.a, b: g.b };
+      if (goodId(g.id)) r.id = g.id;
+      if (list(g.r).length === 2 && g.r.every(function (x) { return whole(x, 0, 999); }) && whole(g.w, 0, 1)) { r.r = g.r.slice(); r.w = g.w; }
+      return r;
+    });
+    return games.length === n * (n - 1) / 2 && games.every(Boolean) ? { players: ps, cfg: cfg, games: games } : null;
+  }
+
   function clean(raw) {
     var d = Object.assign(fresh(), raw), base = fresh();
-    d.players = untangle(list(raw.players).map(cleanPlayer).filter(Boolean));
+    d.players = untangle(list(raw.players).map(cleanPlayer).filter(human));
     d.history = list(raw.history).map(cleanMatch).filter(Boolean);
     d.picked = list(raw.picked).filter(function (id, i, all) {
-      return all.indexOf(id) === i && d.players.some(function (p) { return p.id === id && !p.into; });
-    }).slice(0, 8);
+      return all.indexOf(id) === i && (/^bot-(30|45|60|80)$/.test(id) || d.players.some(function (p) { return p.id === id && !p.into; }));
+    }).filter(function (id, i, all) { return !isBot(id) || all.filter(isBot)[0] === id; }).slice(0, 8);
+    d.tour = cleanTour(raw.tour);
     d.current = cleanCurrent(raw.current);
     d.setup = pickValid(base.setup, raw.setup, { game: among(['x01', 'cricket']), start: among([301, 501, 701]), in: among(['single', 'double']),
-      out: among(['single', 'double', 'master']), variant: among(['standard', 'cutthroat']), legs: upTo15, sets: upTo15 });
+      out: among(['single', 'double', 'master']), variant: among(['standard', 'cutthroat']), legs: upTo15, sets: upTo15, bot: among([30, 45, 60, 80]) });
     d.settings = pickValid(base.settings, raw.settings, { input: among(['sum', 'keys', 'board']), askDoubles: among([true, false]), voice: among([true, false]), theme: among(['auto', 'light', 'dark']) });
     return d;
   }
@@ -214,7 +232,7 @@
     if (text.length > MAX_TEXT) throw new Error('Sicherung zu groß');
     var x = JSON.parse(text);
     if (!x || x.app !== 'dart' || !Array.isArray(x.players) || !Array.isArray(x.history)) throw new Error('Keine gültige Sicherung');
-    var had = d.players, t = { players: d.players.map(function (p) { return Object.assign({}, p); }), history: d.history.slice(), current: d.current, picked: d.picked };
+    var had = d.players, t = { players: d.players.map(function (p) { return Object.assign({}, p); }), history: d.history.slice(), current: d.current, tour: d.tour, picked: d.picked };
     var added = addPlayers(t, x.players), n = addMatches(t, x.history);
     added.forEach(function (p) {
       var twin = !p.into && had.filter(function (q) { return q.name.toLowerCase() === p.name.toLowerCase(); })[0];
@@ -226,7 +244,7 @@
   /* Neue Spieler anlegen und fremde Zusammenführungen übernehmen, wo hier noch nichts entschieden ist */
   function addPlayers(d, raw) {
     var fresh = [];
-    raw.map(cleanPlayer).filter(Boolean).forEach(function (p) {
+    raw.map(cleanPlayer).filter(human).forEach(function (p) {
       var old = find(d.players, p.id);
       if (!old) { d.players.push(p); fresh.push(p); } else if (p.into && !old.into) old.into = p.into;
     });
@@ -251,6 +269,6 @@
     return n;
   }
 
-  root.Store = { load: load, save: save, uid: uid, cleanName: cleanName, cleanPlayers: cleanPlayers, cleanCfg: cleanCfg, goodId: goodId, cleanTime: cleanTime, goodToken: goodToken, exportText: exportText, importText: importText,
+  root.Store = { load: load, save: save, uid: uid, cleanName: cleanName, cleanPlayers: cleanPlayers, cleanCfg: cleanCfg, goodId: goodId, cleanTime: cleanTime, goodToken: goodToken, exportText: exportText, importText: importText, isBot: isBot,
     rootOf: rootOf, rootId: rootId, met: met, merge: merge, split: split, untangle: untangle, similar: similar, lookalike: lookalike, freeName: freeName, addPlayers: addPlayers, addMatches: addMatches };
 })(typeof self !== 'undefined' ? self : this);
