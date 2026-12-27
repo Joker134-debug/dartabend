@@ -29,6 +29,7 @@
     shuffle: '<path d="M3 7h4l9 10h5M3 17h4l3-3.300M13 10.300 16 7h5M18 4l3 3-3 3M18 14l3 3-3 3"/>',
     rotate: '<path d="M20 11a8 8 0 1 0-2 6M20 5v6h-6"/>',
     bot: '<rect x="4.500" y="8" width="15" height="11" rx="3.500"/><path d="M12 8V4.500M9 13v1.500M15 13v1.500"/>',
+    globe: '<circle cx="12" cy="12" r="9"/><path d="M3 12h18M12 3c3 3 3.500 6 3.500 9S15 18 12 21c-3-3-3.500-6-3.500-9S9 6 12 3"/>',
     trophy: '<path d="M7 4h10v6a5 5 0 0 1-10 0zM7 6H3.500c0 3 1.500 5 4 5M17 6h3.500c0 3-1.500 5-4 5M12 15v4M8 20h8"/>'
   };
   function ic(n) { return '<svg class="ic" viewBox="0 0 24 24" aria-hidden="true">' + ICONS[n] + '</svg>'; }
@@ -130,10 +131,11 @@
   function humans() { return db.picked.filter(function (id) { return !isBot(id); }); }
   function home() {
     var c = db.setup, cur = db.current, n = db.picked.length;
-    return '<main class="page home"><div class="hero">' + window.Board.svg(false) + '</div><div class="setup"><h1>Neues Spiel</h1>' +
+    return '<main class="page home"><div class="hero">' + window.Board.svg(false) + '</div><div class="setup"><h1>Neues Spiel</h1><div class="chips extra">' + btn('tour', '', ic('trophy') + (db.tour ? 'Turnier fortsetzen' : 'Turnier'), 'glass', ' aria-label="' + (db.tour ? 'Turnier fortsetzen' : 'Turnier, jeder gegen jeden') + '"') +
+      (N.available() ? btn('view', 'online', ic('globe') + 'Online', 'glass', ' aria-label="Online gegen Freunde"') : '') + '</div>' +
       (cur ? btn('resume', '', '<span class="avatars">' + cur.cfg.players.slice(0, 4).map(avatar).join('') + '</span><span class="txt"><b>Weiterspielen</b><small>' + esc(cur.cfg.players.map(nameOf).join(' gegen ')) + '</small></span>' + ic('next'), 'resume glass') : '') +
       '<h2>Spieler</h2>' + people(true) +
-      (botPick() ? '<div class="list">' + cell('Stärke', seg('level', B.levelOf(botPick()), [[30, 'Leicht'], [45, 'Mittel'], [60, 'Stark'], [80, 'Profi']], 'Stärke des Computers'), 'wideseg') + '</div>' : '') +
+      (botPick() ? '<div class="list">' + cell('Stärke', seg('level', B.levelOf(botPick()), [[30, 'Leicht'], [45, 'Mittel'], [60, 'Stark'], [80, 'Profi']], 'Stärke des Computers'), 'wideseg') + '</div><p class="foot">Spielt bei 501 ungefähr Average ' + B.levelOf(botPick()) + '.</p>' : '') +
       (n > 1 ? '<div class="chips">' + btn('shuffle', '', ic('shuffle') + 'Auslosen') + btn('rotate', '', ic('rotate') + 'Reihenfolge drehen') + '</div>' : '') +
       '<h2>Spiel</h2><div class="modes">' + [[301, '301'], [501, '501'], [701, '701'], ['cricket', 'Cricket']].map(function (m) {
         var on = String(m[0]) === String(c.game === 'cricket' ? 'cricket' : c.start);
@@ -144,7 +146,6 @@
           cell('Anfang', seg('in', c.in, [['single', 'Straight'], ['double', 'Double']], 'Anfang'))
         : cell('Regel', seg('variant', c.variant, [['standard', 'Standard'], ['cutthroat', 'Cut-Throat']], 'Regel'))) +
       cell('Legs zum Satz', stepper('legs', c.legs)) + cell('Sätze zum Sieg', stepper('sets', c.sets)) + '</div>' +
-      '<div class="list">' + btn('tour', '', '<span>' + (db.tour ? 'Turnier fortsetzen' : 'Turnier, jeder gegen jeden') + '</span>' + ic('next'), 'cell') + (N.available() ? btn('view', 'online', '<span>Online gegen Freunde</span>' + ic('next'), 'cell') : '') + '</div>' +
       '<div class="go">' + btn('start', '', n ? 'Spiel starten' : 'Erst Spieler auswählen', 'primary big', n ? '' : ' disabled') + '</div>' +
       (saveFailed ? '<p class="warn">Dieser Browser speichert nichts. Nach dem Schließen sind Namen und Statistik weg.</p>' : '') + '</div></main>' + tabs();
   }
@@ -389,8 +390,7 @@
     var tally = state.players.map(function (p) { return c.sets > 1 ? p.sets : p.st.legs; }).join(' : ');
     return (ui.fx === 'win' ? confetti() : '') + '<main class="page narrow result"><div class="winner" style="' + tint(w.id) + '">' + avatar(w) + '<span>' + (duo ? 'Sieg für' : 'Geschafft') + '</span><h1>' + esc(nameOf(w)) + '</h1>' +
       (duo ? '<div class="tally">' + tally + '</div>' : '') + '<p>' + esc(cfgText(c)) + '</p></div>' +
-      compare(c.game, state.players, state.players.map(function (p) { return p.st; })) +
-      bests() +
+      bests() + compare(c.game, state.players, state.players.map(function (p) { return p.st; })) +
       (tourGame() ? '<div class="go">' + btn('finish', '', 'Weiter im Turnier', 'primary big') + '</div>' : isGuest() ? '<p class="foot center">' + (room ? 'Eine Revanche startet, wer den Raum eröffnet hat.' : 'Der Raum ist geschlossen.') + '</p><div class="go">' + btn('finish', '', 'Fertig', 'primary big') + '</div>'
         : '<div class="go two">' + btn('finish', '', 'Fertig', 'big') + btn('rematch', '', 'Revanche', 'primary big') + '</div>') +
       (mayUndo() ? '<div class="center">' + btn('undo', '', 'Letzte Eingabe zurücknehmen', 'link') + '</div>' : '') + '</main>';
@@ -437,7 +437,7 @@
     }
     return out;
   }
-  /* Tabelle: Siege, dann Leg-Differenz, dann direkter Vergleich */
+  /* Tabelle: Siege, dann Leg-Differenz, dann direkter Vergleich. Danach ist es ein Gleichstand. */
   function table(t) {
     var rows = t.players.map(function (p, i) { return { i: i, p: p, n: 0, w: 0, d: 0 }; });
     t.games.forEach(function (g) {
@@ -446,17 +446,22 @@
       a.n++; b.n++; a.d += g.r[0] - g.r[1]; b.d += g.r[1] - g.r[0];
       (g.w ? b : a).w++;
     });
-    return rows.sort(function (x, y) {
-      var g = t.games.filter(function (g) { return g.r && ((g.a === x.i && g.b === y.i) || (g.a === y.i && g.b === x.i)); })[0];
-      return y.w - x.w || y.d - x.d || (g ? ((g.w ? g.b : g.a) === x.i ? -1 : 1) : 0) || x.i - y.i;
+    /* h: Siege nur gegen die, die nach Siegen und Legs gleichauf liegen */
+    rows.forEach(function (x) {
+      x.h = t.games.filter(function (g) {
+        var o = g.r && (g.w ? g.b : g.a) === x.i && rows[g.w ? g.a : g.b];
+        return o && o.w === x.w && o.d === x.d;
+      }).length;
     });
+    return rows.sort(function (x, y) { return y.w - x.w || y.d - x.d || y.h - x.h || x.i - y.i; });
   }
   function tour() {
     var t = db.tour, rows = table(t), next = t.games.filter(function (g) { return !g.r; })[0], left = t.games.filter(function (g) { return !g.r; }).length, top = rows[0].p;
+    var tie = rows.filter(function (r) { return r.w === rows[0].w && r.d === rows[0].d && r.h === rows[0].h; });
     function side(i) { return esc(nameOf(t.players[i])); }
     return '<main class="page narrow">' + btn('view', 'home', ic('back'), 'round glass back', ' aria-label="Zurück"') + '<h1>Turnier</h1><p class="foot">' + esc(cfgText(t.cfg)) + (left ? ', noch ' + left + (left === 1 ? ' Spiel' : ' Spiele') : '') + '</p>' +
       (next ? '<div class="list duel next"><small>Nächstes Spiel</small><div class="who">' + avatar(t.players[next.a]) + '<b>' + side(next.a) + '</b><b>' + side(next.b) + '</b>' + avatar(t.players[next.b]) + '</div>' + btn('tourplay', '', tourRunning() ? 'Weiterspielen' : 'Spiel starten', 'primary big') + '</div>'
-        : '<div class="winner champ" style="' + tint(top.id) + '">' + avatar(top) + '<span>Turniersieg für</span><h1>' + esc(nameOf(top)) + '</h1></div>') +
+        : '<div class="winner champ" style="' + tint(top.id) + '">' + avatar(top) + '<span>' + (tie.length > 1 ? 'Gleichstand zwischen' : 'Turniersieg für') + '</span><h1>' + esc(tie.map(function (r) { return nameOf(r.p); }).join(', ')) + '</h1></div>') +
       '<h2>Tabelle</h2><div class="list scroll"><table class="stats"><thead><tr><th></th><th>Spiele</th><th>Siege</th><th>Legs</th></tr></thead><tbody>' + rows.map(function (r, i) {
         return '<tr><th><span class="tname">' + (i + 1) + '. ' + avatar(r.p) + esc(nameOf(r.p)) + '</span></th><td>' + r.n + '</td><td>' + r.w + '</td><td>' + (r.d > 0 ? '+' : r.d < 0 ? '−' : '') + Math.abs(r.d) + '</td></tr>';
       }).join('') + '</tbody></table></div><h2>Spiele</h2><div class="list">' + t.games.map(function (g) {
@@ -578,7 +583,7 @@
   /* Hintergrund leuchtet in der Farbe dessen, der dran ist, und blendet beim Wechsel über */
   var glow = '';
   function ambient() {
-    var ids = ui.view === 'game' && state ? [state.players[state.winner >= 0 ? state.winner : state.turn].id] : ui.player ? [ui.player] : db.picked;
+    var ids = ui.view === 'game' && state ? [state.players[state.winner >= 0 ? state.winner : state.turn].id] : ui.player ? [ui.player] : ui.view === 'tour' && db.tour ? [table(db.tour)[0].p.id] : humans();
     var a = ids.length ? colorOf(ids[0]) : COLORS[0], b = ids.length > 1 ? colorOf(ids[1]) : a, key = a[0] + '/' + b[0];
     root.style.setProperty('--ta', a[0]); root.style.setProperty('--tb', a[1]);
     if (key === glow) return;
@@ -676,6 +681,7 @@
     clearSplash(); ui.hits.pop(); ui.msg = ''; ui.toast = null; closeAsk(); save();
   }
   function commit(ev) {
+    clearSplash();
     var next, who = state.turn, before = state.players[who].score, wasLeg = state.legNo;
     try { next = E.replay(db.current.cfg, db.current.events.concat(ev)); } catch (e) { ui.msg = e.message; return false; }
     db.current.events.push(ev); state = next; ui.fx = null;

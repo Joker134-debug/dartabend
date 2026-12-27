@@ -3,6 +3,7 @@
 Dart-Zähler für Laptop, iPad (ab iPadOS 15) und iPhone. Eine Web-App ohne Framework. Einzige mitgelieferte Bibliothek ist PeerJS für das Online-Spiel (`src/vendor/`, MIT).
 
 - `src/engine.js` Spielregeln, Checkout-Wege, Statistik. Ohne Oberfläche, läuft auch in Node.
+- `src/bot.js` Computergegner: Zielwahl und Streuung. Die Stärke steckt in der Kennung (`bot-45`), solche Kennungen sind für Menschen gesperrt.
 - `src/store.js` Speicherung auf dem Gerät, Export und Import.
 - `src/net.js` Online-Spiel: Raum, Übertragung, Prüfung fremder Nachrichten. Ohne Oberfläche.
 - `src/board.js`, `src/app.js`, `src/style.css` Oberfläche.
@@ -16,6 +17,11 @@ Bauen: `node tools/build.js` (nur Node nötig). Testen: `npm i`, `npm test`, `CH
 - Ein Spiel ist `cfg` plus Ereignisliste, der Stand wird immer neu berechnet. Online überträgt dieselbe Liste.
 - Überworfen zählt als 3 Pfeile mit 0 Punkten. Rest 50 zählt bei Einzelpfeilen als Doppelversuch, wenn 25/Bull getroffen wurde oder es der letzte Pfeil war.
 - Speicherschlüssel `dart.v1`: bestehende Daten müssen nach Updates lesbar bleiben.
+
+## Turnier und Einblendungen
+- `db.tour` hält Spieler, Regeln und Paarungen (jeder gegen jeden). Ein Spiel gehört über seine Kennung dazu und wird in `archive()` eingetragen.
+- Bildschirmfüllende Einblendungen (180, Madhouse bei 2 Rest) laufen über `splash()` neben `#app`, damit sie das Neuzeichnen überstehen.
+- Spiele gegen den Computer zählen für Average und Bestwerte, nicht für die Siege in der Rangliste.
 
 ## Online-Spiel
 - Ein Gerät eröffnet den Raum und führt das Spiel, die anderen treten mit dem Code bei. Die Geräte reden direkt miteinander (WebRTC), der kostenlose öffentliche Vermittler von PeerJS bringt sie nur zusammen. Es gibt keinen eigenen Server.

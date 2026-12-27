@@ -9,7 +9,7 @@ async function open(w, h, names, scheme = 'dark') {
   p.setDefaultTimeout(6000); p.errs = []; p.on('pageerror', e => p.errs.push(e.message));
   await p.goto('file://' + path.join(__dirname, '../dist/Dartabend.html'));
   p.t = t => p.getByRole('button', { name: t, exact: true }).click();
-  p.shot = n => shots && p.screenshot({ path: path.join(shots, n + '.png') });
+  p.shot = async n => shots && await p.waitForTimeout(350) === undefined && p.screenshot({ path: path.join(shots, n + '.png') });
   p.one = () => p.locator('[data-a=dec][data-v=legs]').click();
   p.sum = async n => { await p.keyboard.type(String(n)); await p.keyboard.press('Enter'); if (await p.locator('.sheet').count()) await p.locator('.sheet button').first().click(); };
   p.wide = async () => a.ok(await p.evaluate(() => document.documentElement.scrollWidth <= innerWidth), 'Seite zu breit');
@@ -69,8 +69,20 @@ test('Turnier zu dritt mit Tabelle, Neustart mittendrin, Bestwerte und Duelle', 
     await p.getByText('Sieg für').waitFor(); if (i === 2) { await p.getByText('Neue Bestwerte').waitFor(); await p.shot('bestwerte'); }
     await p.t('Weiter im Turnier'); if (i === 1) await p.shot('turnier');
   }
-  await p.getByText('Turniersieg für').waitFor(); await p.shot('turnier_ende'); await p.wide();
+  await p.getByText('Gleichstand zwischen').waitFor(); await p.shot('turnier_ende'); await p.wide();
   a.equal((await p.locator('.stats td').allTextContents()).filter((_, i) => i % 3 === 1).reduce((x, y) => x + +y, 0), 3);
   await p.t('Turnier beenden'); await p.getByText('Neues Spiel').waitFor(); await p.t('Statistik'); await p.locator('.rank .cell').first().click();
   await p.getByText('Direkte Duelle').waitFor(); a.equal(await p.locator('.score').count(), 2); await p.shot('duelle'); a.deepEqual(p.errs, []);
+});
+
+test('Turniersieger steht fest, wenn einer alles gewinnt', async () => {
+  const p = await open(1366, 768, ['Anna', 'Ben', 'Cem']); await p.one(); await p.t('301'); await p.t('Turnier, jeder gegen jeden'); await p.t('Turnier starten');
+  for (let i = 0; i < 3; i++) {
+    const cem = await p.locator('.next .who b').last().textContent() === 'Cem' ? 1 : await p.locator('.next .who b').first().textContent() === 'Cem' ? 0 : 0;
+    await p.t('Spiel starten');
+    if (cem) await p.sum(60);
+    await p.sum(180); await p.sum(60); await p.sum(121);
+    await p.t('Weiter im Turnier');
+  }
+  await p.getByText('Turniersieg für').waitFor(); a.equal(await p.locator('.champ h1').textContent(), 'Cem'); await p.shot('turnier_laptop'); a.deepEqual(p.errs, []);
 });

@@ -4,7 +4,7 @@
 <meta name="claude:search" content="Dart-Zähler für mehrere Spieler an einem Gerät: 301, 501, 701 und Cricket mit Legs und Sätzen, Average, Doppelquote, Checkout-Vorschlägen und Statistik. Eingabe als Summe, über Tasten oder direkt auf der gezeichneten Dartscheibe. Darts scoreboard, scorer, counter.">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <meta name="color-scheme" content="light dark">
-<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'sha256-V6DhvgpnuqeRPk+J63lK2gTDf3GE+bx/myJAVFpSfNg=' 'sha256-aqlsy+Yfg4fDBmuV4O9Hn9x5qeJcx4rRNjM0TFFZrCc=' 'sha256-+dhIKCN6FrVOSh1yxnASVYv/2hhJmXn0hvdQzAkT2mQ=' 'sha256-iS3ODnUHTQjcYAVHafJOSYotAT1AQRy3k/FCGTxTfLc=' 'sha256-aTGyGW/LkjBo9kl6q0LVvk9FNkGTFNwQnlWCjBWD9AE=' 'sha256-2eOqLK0jEPwSeaHKGvZn1oWoC3PPPJmX+1gtrkdJW/g=' 'sha256-JWsLf3NyqJkh/mu2xeYk/25w2NV9BfHZSSU06C7DRZQ='; style-src 'unsafe-inline'; img-src 'self' data:; font-src data:; connect-src 'self' https://0.peerjs.com wss://0.peerjs.com; manifest-src 'self'; worker-src 'self'; base-uri 'none'; form-action 'none'"><meta name="referrer" content="no-referrer">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'sha256-V6DhvgpnuqeRPk+J63lK2gTDf3GE+bx/myJAVFpSfNg=' 'sha256-aqlsy+Yfg4fDBmuV4O9Hn9x5qeJcx4rRNjM0TFFZrCc=' 'sha256-s1JqFjyRXlIvsndjMIXVEpNERm1LvsNSKZ+fgA10S0I=' 'sha256-iS3ODnUHTQjcYAVHafJOSYotAT1AQRy3k/FCGTxTfLc=' 'sha256-aTGyGW/LkjBo9kl6q0LVvk9FNkGTFNwQnlWCjBWD9AE=' 'sha256-2eOqLK0jEPwSeaHKGvZn1oWoC3PPPJmX+1gtrkdJW/g=' 'sha256-44AA7SplyfO0qcwRZv1pWLS7rIKOBLdMKQ0pVmR1CnE='; style-src 'unsafe-inline'; img-src 'self' data:; font-src data:; connect-src 'self' https://0.peerjs.com wss://0.peerjs.com; manifest-src 'self'; worker-src 'self'; base-uri 'none'; form-action 'none'"><meta name="referrer" content="no-referrer">
 <link rel="manifest" href="manifest.webmanifest"><link rel="icon" href="icon-192.png"><link rel="apple-touch-icon" href="icon-180.png">
 <meta name="apple-mobile-web-app-capable" content="yes"><meta name="apple-mobile-web-app-title" content="Dartabend"><meta name="theme-color" media="(prefers-color-scheme: light)" content="#eef0f6"><meta name="theme-color" media="(prefers-color-scheme: dark)" content="#0b0b10"><meta name="apple-mobile-web-app-status-bar-style" content="default">
 <style>
@@ -382,6 +382,10 @@ textarea{width:100%;height:170px;border:0;border-radius:20px;background:var(--fi
 .champ{margin-top:18px}
 .tname{display:flex;align-items:center}.tname .avatar{width:28px;height:28px;font-size:12px;margin:0 9px 0 8px}
 @media(max-width:600px){.stats th,.stats td{padding-right:14px}}
+.cell>span:not([class]){margin-right:12px}
+.extra{margin:12px -4px 0}.extra .ic{width:20px;height:20px}.extra button{min-height:44px}
+@media(max-width:600px){.wideseg .seg{flex:0 1 262px}.wideseg .seg button{font-size:13px}}
+@media(min-width:960px) and (max-height:820px){.home .setup{position:relative}.home .extra{position:absolute;top:-2px;right:0;margin:0}.home .foot{margin-top:4px;font-size:13px}}
 </style>
 </head><body><div id="bg" aria-hidden="true"><i class="show"></i><i></i></div><span id="probe" aria-hidden="true">000</span><div id="app"></div><div id="splash" role="status"></div>
 <script>
@@ -706,8 +710,8 @@ textarea{width:100%;height:170px;border:0;border-radius:20px;background:var(--fi
   'use strict';
   var E = root.Engine || (typeof require !== 'undefined' && require('./engine.js'));
   var ORDER = [20, 1, 18, 4, 13, 6, 10, 15, 2, 17, 3, 19, 7, 16, 8, 11, 14, 9, 12, 5];
-  /* Streuung in mm je Stärke, ermittelt durch Probespiele (test/bot.test.js) */
-  var LEVELS = { 30: 29, 45: 18, 60: 13, 80: 9.8 };
+  /* Streuung in mm je Stärke, ermittelt über je 10.000 Legs, Kontrolle in test/bot.test.js */
+  var LEVELS = { 30: 26, 45: 17.6, 60: 13.1, 80: 9.3 };
   /* Ringgrenzen: echte Scheibe und gezeichnete Scheibe (src/board.js) */
   var REAL = [0, 6.35, 15.9, 99, 107, 162, 170, 225], DRAWN = [0, 13, 28, 88, 112, 148, 174, 216];
 
@@ -739,7 +743,13 @@ textarea{width:100%;height:170px;border:0;border-radius:20px;background:var(--fi
     var p = s.players[s.turn], left = 3 - s.visit.darts.length, out = s.cfg.out, best = 'T20', top = -1;
     if (!p.open) return p.score % 2 ? 'D20' : 'D16';
     var way = E.checkout(p.score, left, out);
-    if (way) return way[0];
+    if (way) {
+      /* Mit Pfeilen in Reserve ist ein Doppel leichter als das Bull */
+      if (p.score === 50 && left > 1 && out !== 'single') return 'S18';
+      /* Bei Single Out ist das große Feld leichter als der Doppelring */
+      if (out === 'single' && left > 1 && way[0].charAt(0) === 'D' && way[0] !== 'D25') return 'S' + way[0].slice(1);
+      return way[0];
+    }
     /* Kein Finish mehr in dieser Aufnahme: möglichst viel werfen, aber einen Rest stehen lassen, der ausgeht */
     for (var n = 20; n >= 1; n--) ['T', 'S'].forEach(function (m) {
       var v = E.parseDart(m + n).v, rest = p.score - v;
@@ -751,9 +761,11 @@ textarea{width:100%;height:170px;border:0;border-radius:20px;background:var(--fi
   }
   function aimCricket(s) {
     var p = s.players[s.turn], cut = s.cfg.variant === 'cutthroat', others = s.players.filter(function (o) { return o !== p; });
-    var behind = others.some(function (o) { return cut ? o.score < p.score : o.score > p.score; });
+    /* Wer führt? Beim Cut-Throat der mit den wenigsten Punkten. Nur wo der Führende noch offen ist, holt man ihn dort ein. */
+    var lead = others.slice().sort(function (a, b) { return cut ? a.score - b.score : b.score - a.score; })[0];
+    var behind = !!lead && (cut ? lead.score < p.score : lead.score > p.score);
     var open = E.CRICKET.filter(function (n) { return p.marks[n] < 3; });
-    var pays = E.CRICKET.filter(function (n) { return p.marks[n] === 3 && others.some(function (o) { return o.marks[n] < 3; }); });
+    var pays = E.CRICKET.filter(function (n) { return p.marks[n] === 3 && (cut && behind ? [lead] : others).some(function (o) { return o.marks[n] < 3; }); });
     var n = (behind || !open.length) && pays.length ? pays[0] : open.length ? open[0] : 20;
     return n === 25 ? 'D25' : 'T' + n;
   }
@@ -1354,6 +1366,7 @@ textarea{width:100%;height:170px;border:0;border-radius:20px;background:var(--fi
     shuffle: '<path d="M3 7h4l9 10h5M3 17h4l3-3.300M13 10.300 16 7h5M18 4l3 3-3 3M18 14l3 3-3 3"/>',
     rotate: '<path d="M20 11a8 8 0 1 0-2 6M20 5v6h-6"/>',
     bot: '<rect x="4.500" y="8" width="15" height="11" rx="3.500"/><path d="M12 8V4.500M9 13v1.500M15 13v1.500"/>',
+    globe: '<circle cx="12" cy="12" r="9"/><path d="M3 12h18M12 3c3 3 3.500 6 3.500 9S15 18 12 21c-3-3-3.500-6-3.500-9S9 6 12 3"/>',
     trophy: '<path d="M7 4h10v6a5 5 0 0 1-10 0zM7 6H3.500c0 3 1.500 5 4 5M17 6h3.500c0 3-1.500 5-4 5M12 15v4M8 20h8"/>'
   };
   function ic(n) { return '<svg class="ic" viewBox="0 0 24 24" aria-hidden="true">' + ICONS[n] + '</svg>'; }
@@ -1455,10 +1468,11 @@ textarea{width:100%;height:170px;border:0;border-radius:20px;background:var(--fi
   function humans() { return db.picked.filter(function (id) { return !isBot(id); }); }
   function home() {
     var c = db.setup, cur = db.current, n = db.picked.length;
-    return '<main class="page home"><div class="hero">' + window.Board.svg(false) + '</div><div class="setup"><h1>Neues Spiel</h1>' +
+    return '<main class="page home"><div class="hero">' + window.Board.svg(false) + '</div><div class="setup"><h1>Neues Spiel</h1><div class="chips extra">' + btn('tour', '', ic('trophy') + (db.tour ? 'Turnier fortsetzen' : 'Turnier'), 'glass', ' aria-label="' + (db.tour ? 'Turnier fortsetzen' : 'Turnier, jeder gegen jeden') + '"') +
+      (N.available() ? btn('view', 'online', ic('globe') + 'Online', 'glass', ' aria-label="Online gegen Freunde"') : '') + '</div>' +
       (cur ? btn('resume', '', '<span class="avatars">' + cur.cfg.players.slice(0, 4).map(avatar).join('') + '</span><span class="txt"><b>Weiterspielen</b><small>' + esc(cur.cfg.players.map(nameOf).join(' gegen ')) + '</small></span>' + ic('next'), 'resume glass') : '') +
       '<h2>Spieler</h2>' + people(true) +
-      (botPick() ? '<div class="list">' + cell('Stärke', seg('level', B.levelOf(botPick()), [[30, 'Leicht'], [45, 'Mittel'], [60, 'Stark'], [80, 'Profi']], 'Stärke des Computers'), 'wideseg') + '</div>' : '') +
+      (botPick() ? '<div class="list">' + cell('Stärke', seg('level', B.levelOf(botPick()), [[30, 'Leicht'], [45, 'Mittel'], [60, 'Stark'], [80, 'Profi']], 'Stärke des Computers'), 'wideseg') + '</div><p class="foot">Spielt bei 501 ungefähr Average ' + B.levelOf(botPick()) + '.</p>' : '') +
       (n > 1 ? '<div class="chips">' + btn('shuffle', '', ic('shuffle') + 'Auslosen') + btn('rotate', '', ic('rotate') + 'Reihenfolge drehen') + '</div>' : '') +
       '<h2>Spiel</h2><div class="modes">' + [[301, '301'], [501, '501'], [701, '701'], ['cricket', 'Cricket']].map(function (m) {
         var on = String(m[0]) === String(c.game === 'cricket' ? 'cricket' : c.start);
@@ -1469,7 +1483,6 @@ textarea{width:100%;height:170px;border:0;border-radius:20px;background:var(--fi
           cell('Anfang', seg('in', c.in, [['single', 'Straight'], ['double', 'Double']], 'Anfang'))
         : cell('Regel', seg('variant', c.variant, [['standard', 'Standard'], ['cutthroat', 'Cut-Throat']], 'Regel'))) +
       cell('Legs zum Satz', stepper('legs', c.legs)) + cell('Sätze zum Sieg', stepper('sets', c.sets)) + '</div>' +
-      '<div class="list">' + btn('tour', '', '<span>' + (db.tour ? 'Turnier fortsetzen' : 'Turnier, jeder gegen jeden') + '</span>' + ic('next'), 'cell') + (N.available() ? btn('view', 'online', '<span>Online gegen Freunde</span>' + ic('next'), 'cell') : '') + '</div>' +
       '<div class="go">' + btn('start', '', n ? 'Spiel starten' : 'Erst Spieler auswählen', 'primary big', n ? '' : ' disabled') + '</div>' +
       (saveFailed ? '<p class="warn">Dieser Browser speichert nichts. Nach dem Schließen sind Namen und Statistik weg.</p>' : '') + '</div></main>' + tabs();
   }
@@ -1714,8 +1727,7 @@ textarea{width:100%;height:170px;border:0;border-radius:20px;background:var(--fi
     var tally = state.players.map(function (p) { return c.sets > 1 ? p.sets : p.st.legs; }).join(' : ');
     return (ui.fx === 'win' ? confetti() : '') + '<main class="page narrow result"><div class="winner" style="' + tint(w.id) + '">' + avatar(w) + '<span>' + (duo ? 'Sieg für' : 'Geschafft') + '</span><h1>' + esc(nameOf(w)) + '</h1>' +
       (duo ? '<div class="tally">' + tally + '</div>' : '') + '<p>' + esc(cfgText(c)) + '</p></div>' +
-      compare(c.game, state.players, state.players.map(function (p) { return p.st; })) +
-      bests() +
+      bests() + compare(c.game, state.players, state.players.map(function (p) { return p.st; })) +
       (tourGame() ? '<div class="go">' + btn('finish', '', 'Weiter im Turnier', 'primary big') + '</div>' : isGuest() ? '<p class="foot center">' + (room ? 'Eine Revanche startet, wer den Raum eröffnet hat.' : 'Der Raum ist geschlossen.') + '</p><div class="go">' + btn('finish', '', 'Fertig', 'primary big') + '</div>'
         : '<div class="go two">' + btn('finish', '', 'Fertig', 'big') + btn('rematch', '', 'Revanche', 'primary big') + '</div>') +
       (mayUndo() ? '<div class="center">' + btn('undo', '', 'Letzte Eingabe zurücknehmen', 'link') + '</div>' : '') + '</main>';
@@ -1762,7 +1774,7 @@ textarea{width:100%;height:170px;border:0;border-radius:20px;background:var(--fi
     }
     return out;
   }
-  /* Tabelle: Siege, dann Leg-Differenz, dann direkter Vergleich */
+  /* Tabelle: Siege, dann Leg-Differenz, dann direkter Vergleich. Danach ist es ein Gleichstand. */
   function table(t) {
     var rows = t.players.map(function (p, i) { return { i: i, p: p, n: 0, w: 0, d: 0 }; });
     t.games.forEach(function (g) {
@@ -1771,17 +1783,22 @@ textarea{width:100%;height:170px;border:0;border-radius:20px;background:var(--fi
       a.n++; b.n++; a.d += g.r[0] - g.r[1]; b.d += g.r[1] - g.r[0];
       (g.w ? b : a).w++;
     });
-    return rows.sort(function (x, y) {
-      var g = t.games.filter(function (g) { return g.r && ((g.a === x.i && g.b === y.i) || (g.a === y.i && g.b === x.i)); })[0];
-      return y.w - x.w || y.d - x.d || (g ? ((g.w ? g.b : g.a) === x.i ? -1 : 1) : 0) || x.i - y.i;
+    /* h: Siege nur gegen die, die nach Siegen und Legs gleichauf liegen */
+    rows.forEach(function (x) {
+      x.h = t.games.filter(function (g) {
+        var o = g.r && (g.w ? g.b : g.a) === x.i && rows[g.w ? g.a : g.b];
+        return o && o.w === x.w && o.d === x.d;
+      }).length;
     });
+    return rows.sort(function (x, y) { return y.w - x.w || y.d - x.d || y.h - x.h || x.i - y.i; });
   }
   function tour() {
     var t = db.tour, rows = table(t), next = t.games.filter(function (g) { return !g.r; })[0], left = t.games.filter(function (g) { return !g.r; }).length, top = rows[0].p;
+    var tie = rows.filter(function (r) { return r.w === rows[0].w && r.d === rows[0].d && r.h === rows[0].h; });
     function side(i) { return esc(nameOf(t.players[i])); }
     return '<main class="page narrow">' + btn('view', 'home', ic('back'), 'round glass back', ' aria-label="Zurück"') + '<h1>Turnier</h1><p class="foot">' + esc(cfgText(t.cfg)) + (left ? ', noch ' + left + (left === 1 ? ' Spiel' : ' Spiele') : '') + '</p>' +
       (next ? '<div class="list duel next"><small>Nächstes Spiel</small><div class="who">' + avatar(t.players[next.a]) + '<b>' + side(next.a) + '</b><b>' + side(next.b) + '</b>' + avatar(t.players[next.b]) + '</div>' + btn('tourplay', '', tourRunning() ? 'Weiterspielen' : 'Spiel starten', 'primary big') + '</div>'
-        : '<div class="winner champ" style="' + tint(top.id) + '">' + avatar(top) + '<span>Turniersieg für</span><h1>' + esc(nameOf(top)) + '</h1></div>') +
+        : '<div class="winner champ" style="' + tint(top.id) + '">' + avatar(top) + '<span>' + (tie.length > 1 ? 'Gleichstand zwischen' : 'Turniersieg für') + '</span><h1>' + esc(tie.map(function (r) { return nameOf(r.p); }).join(', ')) + '</h1></div>') +
       '<h2>Tabelle</h2><div class="list scroll"><table class="stats"><thead><tr><th></th><th>Spiele</th><th>Siege</th><th>Legs</th></tr></thead><tbody>' + rows.map(function (r, i) {
         return '<tr><th><span class="tname">' + (i + 1) + '. ' + avatar(r.p) + esc(nameOf(r.p)) + '</span></th><td>' + r.n + '</td><td>' + r.w + '</td><td>' + (r.d > 0 ? '+' : r.d < 0 ? '−' : '') + Math.abs(r.d) + '</td></tr>';
       }).join('') + '</tbody></table></div><h2>Spiele</h2><div class="list">' + t.games.map(function (g) {
@@ -1903,7 +1920,7 @@ textarea{width:100%;height:170px;border:0;border-radius:20px;background:var(--fi
   /* Hintergrund leuchtet in der Farbe dessen, der dran ist, und blendet beim Wechsel über */
   var glow = '';
   function ambient() {
-    var ids = ui.view === 'game' && state ? [state.players[state.winner >= 0 ? state.winner : state.turn].id] : ui.player ? [ui.player] : db.picked;
+    var ids = ui.view === 'game' && state ? [state.players[state.winner >= 0 ? state.winner : state.turn].id] : ui.player ? [ui.player] : ui.view === 'tour' && db.tour ? [table(db.tour)[0].p.id] : humans();
     var a = ids.length ? colorOf(ids[0]) : COLORS[0], b = ids.length > 1 ? colorOf(ids[1]) : a, key = a[0] + '/' + b[0];
     root.style.setProperty('--ta', a[0]); root.style.setProperty('--tb', a[1]);
     if (key === glow) return;
@@ -2001,6 +2018,7 @@ textarea{width:100%;height:170px;border:0;border-radius:20px;background:var(--fi
     clearSplash(); ui.hits.pop(); ui.msg = ''; ui.toast = null; closeAsk(); save();
   }
   function commit(ev) {
+    clearSplash();
     var next, who = state.turn, before = state.players[who].score, wasLeg = state.legNo;
     try { next = E.replay(db.current.cfg, db.current.events.concat(ev)); } catch (e) { ui.msg = e.message; return false; }
     db.current.events.push(ev); state = next; ui.fx = null;

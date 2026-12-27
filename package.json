@@ -1,25 +1,18 @@
 {
-  "name": "dart",
-  "version": "1.0.0",
-  "description": "",
-  "main": "index.js",
-  "directories": {
-    "test": "test"
-  },
+  "name": "dartabend",
+  "version": "1.1.0",
+  "description": "Dart-Zähler für Laptop, iPad und Handy",
   "scripts": {
-    "test": "node --test test/engine.test.js test/net.test.js test/security.test.js",
+    "test": "node --test test/engine.test.js test/bot.test.js test/net.test.js test/security.test.js",
     "build": "node tools/build.js",
-    "test:ui": "node --test test/ui.test.js test/online.test.js"
+    "test:ui": "node --test test/ui.test.js test/extras.test.js test/online.test.js"
   },
-  "keywords": [],
-  "author": "",
-  "license": "ISC",
   "devDependencies": {
-    "@fontsource/barlow": "^6.0.1",
-    "@fontsource/barlow-condensed": "^6.0.1",
+    "@fontsource-variable/inter": "^6.0.1",
     "acorn": "^8.19.2",
     "peer": "^1.0.2",
     "peerjs": "^1.5.5",
     "playwright-core": "^1.66.1"
-  }
+  },
+  "private": true
 }
