@@ -6,7 +6,7 @@
   function fresh() {
     return { v: 1, players: [], picked: [], current: null, history: [],
       setup: { game: 'x01', start: 501, in: 'single', out: 'double', variant: 'standard', legs: 2, sets: 1 },
-      settings: { input: 'sum', askDoubles: true, voice: false } };
+      settings: { input: 'sum', askDoubles: true, voice: false, theme: 'auto' } };
   }
 
   function uid() {
