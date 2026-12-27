@@ -4,7 +4,7 @@
 <meta name="claude:search" content="Dart-Zähler für mehrere Spieler an einem Gerät: 301, 501, 701 und Cricket mit Legs und Sätzen, Average, Doppelquote, Checkout-Vorschlägen und Statistik. Eingabe als Summe, über Tasten oder direkt auf der gezeichneten Dartscheibe. Darts scoreboard, scorer, counter.">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover,interactive-widget=resizes-content">
 <meta name="color-scheme" content="light dark">
-<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'sha256-V6DhvgpnuqeRPk+J63lK2gTDf3GE+bx/myJAVFpSfNg=' 'sha256-aqlsy+Yfg4fDBmuV4O9Hn9x5qeJcx4rRNjM0TFFZrCc=' 'sha256-8xaF+CqoKI8oEP36LYa9jaJybwxqEZh8YOJllnTHMfs=' 'sha256-VNq81ZQWURIZlrmnfZq8iI8NKFgGghXsRQH0YZPEY0M=' 'sha256-aTGyGW/LkjBo9kl6q0LVvk9FNkGTFNwQnlWCjBWD9AE=' 'sha256-2eOqLK0jEPwSeaHKGvZn1oWoC3PPPJmX+1gtrkdJW/g=' 'sha256-btNeIZt8TjNtPrqPU8mLUaFVd1Nsi52DlSprBo4c4+I='; style-src 'unsafe-inline'; img-src 'self' data:; font-src data:; connect-src 'self' https://0.peerjs.com wss://0.peerjs.com; manifest-src 'self'; worker-src 'self'; base-uri 'none'; form-action 'none'"><meta name="referrer" content="no-referrer">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'sha256-V6DhvgpnuqeRPk+J63lK2gTDf3GE+bx/myJAVFpSfNg=' 'sha256-aqlsy+Yfg4fDBmuV4O9Hn9x5qeJcx4rRNjM0TFFZrCc=' 'sha256-8xaF+CqoKI8oEP36LYa9jaJybwxqEZh8YOJllnTHMfs=' 'sha256-9c9cOUecsIltXotQYZ+AlDcZ0lgvdsONx4U6HeGo7Z4=' 'sha256-aTGyGW/LkjBo9kl6q0LVvk9FNkGTFNwQnlWCjBWD9AE=' 'sha256-2eOqLK0jEPwSeaHKGvZn1oWoC3PPPJmX+1gtrkdJW/g=' 'sha256-y/BhRybZJOQdhh4HfqiQRKMfqdc0yu0omNF2bmXpOrU='; style-src 'unsafe-inline'; img-src 'self' data:; font-src data:; connect-src 'self' https://0.peerjs.com wss://0.peerjs.com; manifest-src 'self'; worker-src 'self'; base-uri 'none'; form-action 'none'"><meta name="referrer" content="no-referrer">
 <link rel="manifest" href="manifest.webmanifest"><link rel="icon" href="icon-192.png"><link rel="apple-touch-icon" href="icon-180.png">
 <meta name="apple-mobile-web-app-capable" content="yes"><meta name="apple-mobile-web-app-title" content="Dartabend"><meta name="theme-color" media="(prefers-color-scheme: light)" content="#eef0f6"><meta name="theme-color" media="(prefers-color-scheme: dark)" content="#0b0b10"><meta name="apple-mobile-web-app-status-bar-style" content="default">
 <style>
@@ -874,7 +874,95 @@ textarea{width:100%;height:170px;border:0;border-radius:20px;background:var(--fi
   }
   function cleanPlayer(p) {
     var name = p && cleanName(p.name);
-    return name && goodId(p.id) ? { id: p.id, name: name, hidden: !!p.hidden } : null;
+    if (!name || !goodId(p.id)) return null;
+    var r = { id: p.id, name: name, hidden: !!p.hidden };
+    if (goodId(p.into) && p.into !== p.id) r.into = p.into;
+    return r;
+  }
+
+  /* ---------- Doppelte Spieler ----------
+     Zusammenführen ändert keine Spiele: Der Doppelgänger zeigt mit "into" auf den Spieler, für den er zählt.
+     So bleiben alte Kennungen und Schreibweisen bekannt, und Trennen geht jederzeit. */
+  function find(players, id) { return players.filter(function (p) { return p.id === id; })[0]; }
+  function rootOf(players, id) {
+    var p = find(players, id), n = 0;
+    while (p && p.into && n++ < 50) { var q = find(players, p.into); if (!q) break; p = q; }
+    return p;
+  }
+  function rootId(players, id) { var p = rootOf(players, id); return p ? p.id : id; }
+  /* Verweise ins Leere und Kreise lösen */
+  function untangle(players) {
+    players.forEach(function (p) {
+      var q = p, n = 0;
+      while (q && q.into && n++ < 50) q = find(players, q.into);
+      if (!q || n > 50) delete p.into;
+    });
+    return players;
+  }
+  /* Wer gegeneinander gespielt hat, ist nicht dieselbe Person */
+  function met(d, a, b) {
+    a = rootId(d.players, a); b = rootId(d.players, b);
+    return a !== b && d.history.concat(d.current || [], d.tour ? { cfg: d.tour } : []).some(function (m) {
+      var ids = m.cfg.players.map(function (p) { return rootId(d.players, p.id); });
+      return ids.indexOf(a) >= 0 && ids.indexOf(b) >= 0;
+    });
+  }
+  function merge(d, from, to) {
+    var a = rootOf(d.players, from), b = rootOf(d.players, to);
+    if (!a || !b || a === b || met(d, a.id, b.id)) return false;
+    a.into = b.id;
+    d.picked = d.picked.map(function (id) { return rootId(d.players, id); }).filter(function (id, i, all) { return all.indexOf(id) === i; });
+    return true;
+  }
+  /* Stehen beide in einem Spiel, war das Zusammenführen falsch */
+  function split(d, cfg) {
+    var seen = Object.create(null);
+    cfg.players.forEach(function (p) {
+      var id = rootId(d.players, p.id);
+      if (seen[id]) {
+        var wrong = [seen[id], p.id].filter(function (x) { return x !== id; })[0], w = wrong && find(d.players, wrong);
+        if (w) delete w.into;
+      }
+      seen[id] = p.id;
+    });
+  }
+  function words(name) {
+    var t = name.toLowerCase();
+    if (t.normalize) t = t.normalize('NFD').replace(/[\u0300-\u036f]/g, '');
+    return t.replace(/ß/g, 'ss').split(/[^a-z0-9]+/).filter(function (w) { return w && !/^\d+$/.test(w); });
+  }
+  /* Könnten zwei Namen denselben Menschen meinen? "Flo" und "Florian" ja, "Max M." und "Max B." nein */
+  function similar(a, b) {
+    if (a.toLowerCase() === b.toLowerCase()) return true;
+    var x = words(a), y = words(b);
+    if (!x.length || !y.length) return false;
+    if (x[1] && y[1] && x[1].indexOf(y[1]) !== 0 && y[1].indexOf(x[1]) !== 0) return false;
+    var s = x[0].length <= y[0].length ? x[0] : y[0], l = s === x[0] ? y[0] : x[0];
+    return s === l || (s.length >= 3 && l.indexOf(s) === 0) || (s.length >= 5 && typo(s, l));
+  }
+  /* Genau ein Buchstabe anders, zu viel oder vertauscht */
+  function typo(s, l) {
+    var i = 0;
+    if (l.length - s.length > 1) return false;
+    while (i < s.length && s[i] === l[i]) i++;
+    if (s.length < l.length) return s.slice(i) === l.slice(i + 1);
+    return s.slice(i + 1) === l.slice(i + 1) || (s[i] === l[i + 1] && s[i + 1] === l[i] && s.slice(i + 2) === l.slice(i + 2));
+  }
+  /* Der beste Treffer für einen Namen unter den sichtbaren Spielern, genaue Treffer zuerst */
+  function lookalike(d, name, not) {
+    var c = d.players.filter(function (p) {
+      var r = rootOf(d.players, p.id);
+      return similar(p.name, name) && !(not && (r.id === rootId(d.players, not) || met(d, r.id, not)));
+    });
+    var hit = c.filter(function (p) { return p.name.toLowerCase() === name.toLowerCase(); })[0] || c[0];
+    return hit ? rootOf(d.players, hit.id) : null;
+  }
+  /* Ein freier Name für jemanden, der nur zufällig gleich heißt */
+  function freeName(d, name, id) {
+    var n = 2, t = name;
+    var taken = function (p) { return p.id !== id && p.name.toLowerCase() === t.toLowerCase(); };
+    while (d.players.some(taken)) t = name.slice(0, 17) + ' ' + n++;
+    return t;
   }
   function cleanCfg(c) {
     if (!c || !whole(c.legs, 1, 15) || !whole(c.sets, 1, 15) || !Array.isArray(c.players) || !c.players.length || c.players.length > 8) return null;
@@ -949,10 +1037,10 @@ textarea{width:100%;height:170px;border:0;border-radius:20px;background:var(--fi
 
   function clean(raw) {
     var d = Object.assign(fresh(), raw), base = fresh();
-    d.players = list(raw.players).map(cleanPlayer).filter(human);
+    d.players = untangle(list(raw.players).map(cleanPlayer).filter(human));
     d.history = list(raw.history).map(cleanMatch).filter(Boolean);
     d.picked = list(raw.picked).filter(function (id, i, all) {
-      return all.indexOf(id) === i && (root.Bot.find(id) || d.players.some(function (p) { return p.id === id; }));
+      return all.indexOf(id) === i && (root.Bot.find(id) || d.players.some(function (p) { return p.id === id && !p.into; }));
     }).slice(0, 8);
     d.tour = cleanTour(raw.tour);
     d.current = cleanCurrent(raw.current);
@@ -980,36 +1068,51 @@ textarea{width:100%;height:170px;border:0;border-radius:20px;background:var(--fi
     return JSON.stringify({ app: 'dart', v: 1, players: d.players, history: d.history });
   }
 
-  /* Führt eine Sicherung mit den vorhandenen Daten zusammen. Gleiche Namen gelten als dieselbe Person. */
+  /* Führt eine Sicherung mit den vorhandenen Daten zusammen. Gleiche Namen gelten als dieselbe Person,
+     außer die beiden haben schon gegeneinander gespielt. */
   function importText(d, text) {
     if (text.length > MAX_TEXT) throw new Error('Sicherung zu groß');
-    var x = JSON.parse(text), map = Object.create(null), added = 0;
+    var x = JSON.parse(text);
     if (!x || x.app !== 'dart' || !Array.isArray(x.players) || !Array.isArray(x.history)) throw new Error('Keine gültige Sicherung');
-    var players = d.players.slice(), history = d.history.slice(), known = Object.create(null);
-    history.forEach(function (h) { known[h.id] = true; });
-    x.players.map(cleanPlayer).filter(human).forEach(function (p) {
-      var hit = players.filter(function (q) { return q.id === p.id || q.name.toLowerCase() === p.name.toLowerCase(); })[0];
-      if (!hit) { hit = p; players.push(hit); }
-      map[p.id] = hit.id;
+    var had = d.players, t = { players: d.players.map(function (p) { return Object.assign({}, p); }), history: d.history.slice(), current: d.current, tour: d.tour, picked: d.picked };
+    var added = addPlayers(t, x.players), n = addMatches(t, x.history);
+    added.forEach(function (p) {
+      var twin = !p.into && had.filter(function (q) { return q.name.toLowerCase() === p.name.toLowerCase(); })[0];
+      if (twin && !merge(t, p.id, twin.id)) p.name = freeName(t, p.name, p.id);
     });
-    x.history.forEach(function (m) {
+    d.players = t.players; d.history = t.history; d.picked = t.picked;
+    return n;
+  }
+  /* Neue Spieler anlegen und fremde Zusammenführungen übernehmen, wo hier noch nichts entschieden ist */
+  function addPlayers(d, raw) {
+    var fresh = [];
+    raw.map(cleanPlayer).filter(human).forEach(function (p) {
+      var old = find(d.players, p.id);
+      if (!old) { d.players.push(p); fresh.push(p); } else if (p.into && !old.into) old.into = p.into;
+    });
+    untangle(d.players);
+    d.picked = d.picked.map(function (id) { return rootId(d.players, id); }).filter(function (id, i, all) { return all.indexOf(id) === i; });
+    return fresh;
+  }
+  /* Ergebnis und Statistik neu berechnen, damit eine kaputte oder gefälschte Datei nichts verfälscht */
+  function addMatches(d, raw) {
+    var known = Object.create(null), n = 0;
+    d.history.forEach(function (h) { known[h.id] = true; });
+    raw.forEach(function (m) {
       var cfg = m && cleanCfg(m.cfg), ev = m && cleanEvents(m.events), s;
       if (!cfg || !ev || !goodId(m.id) || known[m.id]) return;
-      cfg.players.forEach(function (p) { p.id = map[p.id] || p.id; });
-      /* Statistik neu berechnen, damit eine kaputte oder gefälschte Datei nichts verfälscht */
       try { s = root.Engine.replay(cfg, ev); } catch (e) { return; }
       if (s.winner < 0) return;
-      known[m.id] = true;
-      history.push({ id: m.id, at: cleanTime(m.at), cfg: cfg, events: ev, winner: s.winner,
-        stats: s.players.map(function (p) { return p.st; }) });
-      added++;
+      known[m.id] = true; n++;
+      split(d, cfg);
+      d.history.push({ id: m.id, at: cleanTime(m.at), cfg: cfg, events: ev, winner: s.winner, stats: s.players.map(function (p) { return p.st; }) });
     });
-    history.sort(function (a, b) { return a.at - b.at; });
-    d.players = players; d.history = history;
-    return added;
+    d.history.sort(function (a, b) { return a.at - b.at; });
+    return n;
   }
 
-  root.Store = { load: load, save: save, uid: uid, cleanName: cleanName, cleanPlayers: cleanPlayers, cleanCfg: cleanCfg, goodId: goodId, cleanTime: cleanTime, goodToken: goodToken, exportText: exportText, importText: importText };
+  root.Store = { load: load, save: save, uid: uid, cleanName: cleanName, cleanPlayers: cleanPlayers, cleanCfg: cleanCfg, goodId: goodId, cleanTime: cleanTime, goodToken: goodToken, exportText: exportText, importText: importText, isBot: isBot,
+    rootOf: rootOf, rootId: rootId, met: met, merge: merge, split: split, untangle: untangle, similar: similar, lookalike: lookalike, freeName: freeName, addPlayers: addPlayers, addMatches: addMatches };
 })(typeof self !== 'undefined' ? self : this);
 </script>
 <script>
@@ -1440,7 +1543,9 @@ textarea{width:100%;height:170px;border:0;border-radius:20px;background:var(--fi
   }
   function save() { saveFailed = !S.save(db); }
   function isBot(id) { return !!B.levelOf(id); }
-  function byId(id) { return isBot(id) ? B.find(id) : db.players.filter(function (p) { return p.id === id; })[0]; }
+  /* Zusammengeführte Spieler führen immer zu dem, für den sie zählen */
+  function byId(id) { return isBot(id) ? B.find(id) : S.rootOf(db.players, id); }
+  function visible() { return db.players.filter(function (p) { return !p.hidden && !p.into; }); }
   function nameOf(p) { var x = byId(p.id); return x ? x.name : p.name; }
 
   /* Jeder Spieler hat eine feste Farbe: hell für Flächen, dunkel für den Verlauf */
@@ -1451,8 +1556,9 @@ textarea{width:100%;height:170px;border:0;border-radius:20px;background:var(--fi
   function colorOf(id) {
     if (id === 'bot') return ['112,116,136', '62,66,84'];
     if (isBot(id)) return BOT_COLORS[B.FUN.concat(B.TOP).map(function (b) { return b.id; }).indexOf(id) % BOT_COLORS.length];
+    id = S.rootId(db.players, id);
     function at(ps) { return ps.map(function (p) { return p.id; }).indexOf(id); }
-    var i = at(db.players), guests = state ? state.players : ui.lobby ? ui.lobby.players : room && room.players ? room.players() : [];
+    var i = at(db.players.filter(function (p) { return !p.into; })), guests = state ? state.players : ui.lobby ? ui.lobby.players : room && room.players ? room.players() : [];
     return COLORS[(i >= 0 ? i : db.players.length + Math.max(0, at(guests))) % COLORS.length];
   }
   function tint(id) { var c = colorOf(id); return '--a:' + c[0] + ';--b:' + c[1]; }
@@ -1517,7 +1623,7 @@ textarea{width:100%;height:170px;border:0;border-radius:20px;background:var(--fi
       btn('inc', k, ic('plus'), '', ' aria-label="' + (k === 'legs' ? 'Legs' : 'Sätze') + ' mehr"' + (v >= 15 ? ' disabled' : '')) + '</div></div>';
   }
   function people(local) {
-    return '<div class="people">' + db.players.filter(function (p) { return !p.hidden; }).concat(local ? db.picked.filter(isBot).map(byId) : []).map(function (p) {
+    return '<div class="people">' + visible().concat(local ? db.picked.filter(isBot).map(byId) : []).map(function (p) {
       var i = db.picked.indexOf(p.id);
       return btn('pick', p.id, avatar(p) + (i >= 0 ? '<i>' + (i + 1) + '</i>' : '') + '<span>' + esc(p.name) + '</span>', 'person' + (i >= 0 ? ' on' : ''), ' style="' + tint(p.id) + '" aria-pressed="' + (i >= 0) + '"');
     }).join('') + btn('add', '', '<span class="avatar">' + ic('plus') + '</span><span>Neu</span>', 'person new', ' aria-label="Spieler hinzufügen"') +
@@ -1553,7 +1659,7 @@ textarea{width:100%;height:170px;border:0;border-radius:20px;background:var(--fi
       '<h2>Im Spiel</h2><div class="list">' + sw('voice', 'Punkte ansagen') + sw('askDoubles', 'Nach Pfeilen auf Doppel fragen') + '</div><p class="foot">Die Frage nach den Doppelpfeilen kommt nur bei Eingabe als Summe und macht die Doppelquote genau.</p>' +
       (navigator.wakeLock ? '' : '<p class="foot">Dieses Gerät kann den Bildschirm nicht von selbst anlassen. Stell dafür in den Geräte-Einstellungen unter „Anzeige &amp; Helligkeit“ die automatische Sperre auf „Nie“.</p>') +
       '<h2>Daten</h2><div class="list">' + btn('export', '', '<span>Daten kopieren</span>' + ic('next'), 'cell') + btn('import', '', '<span>Daten einfügen</span>' + ic('next'), 'cell') + '</div>' +
-      '<p class="foot">Alles liegt nur auf diesem Gerät. So kommt es auf ein anderes: hier kopieren, dort einfügen. Gleiche Namen werden zusammengeführt.</p>' +
+      '<p class="foot">Alles liegt nur auf diesem Gerät. So kommt es auf ein anderes: hier kopieren, dort einfügen. Gleiche Namen gelten als dieselbe Person.</p>' +
       (installer ? '<h2>App</h2><div class="list">' + btn('install', '', '<span>App installieren</span>' + ic('next'), 'cell') + '</div>' : '') + '</main>' + tabs();
   }
 
@@ -1842,7 +1948,7 @@ textarea{width:100%;height:170px;border:0;border-radius:20px;background:var(--fi
       db.history.forEach(function (m) {
         if (m.cfg.game !== 'x01' || m.id === db.current.id) return;
         m.cfg.players.forEach(function (q, i) {
-          if (q.id !== p.id) return;
+          if (S.rootId(db.players, q.id) !== S.rootId(db.players, p.id)) return;
           var t = m.stats[i];
           n++; hf = Math.max(hf, t.hf); av = Math.max(av, E.avg(t.pts, t.darts));
           if (m.cfg.start === state.cfg.start && t.best) best = best ? Math.min(best, t.best) : t.best;
@@ -1913,12 +2019,12 @@ textarea{width:100%;height:170px;border:0;border-radius:20px;background:var(--fi
     db.history.forEach(function (m) {
       if (m.cfg.game !== g) return;
       m.cfg.players.forEach(function (p, i) {
-        if (p.id !== id) return;
+        if (S.rootId(db.players, p.id) !== id) return;
         t = E.mergeStats(t, m.stats[i]);
         line.push(E.avg(m.stats[i].pts, m.stats[i].darts));
         if (m.cfg.players.length > 1 && !m.cfg.players.some(function (q) { return isBot(q.id); })) { games++; if (m.winner === i) wins++; }
         if (m.cfg.players.length === 2) {
-          var o = m.cfg.players[1 - i], d = duels[o.id] = duels[o.id] || { p: o, w: 0, l: 0 };
+          var o = m.cfg.players[1 - i], k = isBot(o.id) ? o.id : S.rootId(db.players, o.id), d = duels[k] = duels[k] || { p: o, w: 0, l: 0 };
           if (m.winner === i) d.w++; else d.l++;
         }
       });
@@ -1928,7 +2034,7 @@ textarea{width:100%;height:170px;border:0;border-radius:20px;background:var(--fi
   function stats() {
     if (ui.detail) return detail();
     if (ui.player) return playerPage();
-    var ps = db.players.filter(function (p) { return !p.hidden; });
+    var ps = visible();
     var rows = ps.map(function (p) { return { p: p, x: totals(p.id, 'x01'), c: totals(p.id, 'cricket') }; });
     rows.sort(function (a, b) { return E.avg(b.x.t.pts, b.x.t.darts) - E.avg(a.x.t.pts, a.x.t.darts); });
     return '<main class="page narrow"><h1>Statistik</h1>' +
@@ -1936,7 +2042,7 @@ textarea{width:100%;height:170px;border:0;border-radius:20px;background:var(--fi
         var g = r.x.games + r.c.games;
         return btn('player', r.p.id, avatar(r.p) + '<span class="txt"><b>' + esc(r.p.name) + '</b><small>' + (r.x.wins + r.c.wins) + ' von ' + g + (g === 1 ? ' Spiel' : ' Spielen') + ' gewonnen</small></span><span class="fig"><b>' +
           (r.x.t.darts ? dec(E.avg(r.x.t.pts, r.x.t.darts)) : '–') + '</b><small>Average</small></span>' + ic('next'), 'cell');
-      }).join('') + '</div>' : '<p class="foot">Noch keine Spieler angelegt.</p>') +
+      }).join('') + '</div>' + (rows.length > 1 ? '<p class="foot">Steht jemand doppelt drin? Tippe den Doppelgänger an und führe ihn zusammen.</p>' : '') : '<p class="foot">Noch keine Spieler angelegt.</p>') +
       '<h2>Letzte Spiele</h2>' + (db.history.length ? '<div class="list">' + db.history.slice(-50).reverse().map(function (m) {
         var res = m.cfg.players.map(function (p, i) { return (i === m.winner ? '<b>' : '') + esc(nameOf(p)) + ' ' + (m.cfg.sets > 1 ? m.stats[i].sets : m.stats[i].legs) + (i === m.winner ? '</b>' : ''); }).join(' · ');
         return btn('detail', m.id, '<span class="txt"><span>' + res + '</span><small>' + new Date(m.at).toLocaleDateString('de-DE') + ', ' + esc(cfgText(m.cfg)) + '</small></span>' + ic('next'), 'cell');
@@ -1969,8 +2075,30 @@ textarea{width:100%;height:170px;border:0;border-radius:20px;background:var(--fi
       (line.length > 1 ? '<h2>Average der letzten Spiele</h2><div class="list form" style="' + tint(p.id) + '">' + line.map(function (a) { return '<span><b>' + dec(a, 0) + '</b><i style="height:' + Math.round(100 * a / top) + '%"></i></span>'; }).join('') + '</div>' : '') +
       balance(x.duels, c.duels) +
       '<h2>X01</h2>' + statTable('x01', [], [t]) + (c.t.darts ? '<h2>Cricket</h2>' + statTable('cricket', [], [c.t]) : '') +
-      '<h2>Name</h2><form class="rename field"><input id="rename" name="n" maxlength="20" value="' + esc(p.name) + '" aria-label="Name"><button>Umbenennen</button></form>' +
+      '<h2>Name</h2><form class="rename field"><input id="rename" name="n" maxlength="20" value="' + esc(p.name) + '" aria-label="Name"><button>Umbenennen</button></form>' + twins(p) +
       '<div class="list">' + btn('hide', p.id, 'Spieler entfernen', 'cell danger') + '</div></main>' + tabs();
+  }
+
+  /* Doppelgänger: wer für diesen Spieler mitzählt und wer noch dazukommen kann */
+  function twins(p) {
+    var mine = db.players.filter(function (q) { return q.into && byId(q.id) === p; });
+    return '<h2>Doppelt angelegt?</h2><div class="list">' + mine.map(function (q) {
+      return '<div class="cell"><span>Zählt mit: ' + esc(q.name) + '</span>' + btn('unmerge', q.id, 'Trennen', 'link', ' aria-label="' + esc(q.name) + ' trennen"') + '</div>';
+    }).join('') + btn('twin', p.id, '<span>Ist dieselbe Person wie …</span>' + ic('next'), 'cell') + '</div>';
+  }
+  /* Fragt bei ähnlichen Namen nach, statt zu raten */
+  function askTwin(name, hit, yes, no) {
+    var same = name.toLowerCase() === hit.name.toLowerCase();
+    ask('Ist das derselbe Mensch?', [['Ja, dieselbe Person', yes, 'primary'], ['Nein, jemand anderes', no]],
+      { text: same ? 'Es gibt schon einen Spieler namens ' + hit.name + '.' : name + ' klingt wie ' + hit.name + ' aus deiner Liste.', must: true });
+  }
+  /* Neue Mitspieler aus Online-Spielen, die jemandem auf der Liste ähneln */
+  function checkNew() {
+    if (ui.modal || !ui.unsure || !ui.unsure.length) return;
+    var p = S.rootOf(db.players, ui.unsure[0]), hit = p && S.lookalike(db, p.name, p.id);
+    ui.unsure.shift();
+    if (!hit) return checkNew();
+    askTwin(p.name, hit, function () { S.merge(db, p.id, hit.id); save(); }, function () { p.name = S.freeName(db, p.name, p.id); save(); });
   }
 
   /* ---------- Dialog ---------- */
@@ -2069,6 +2197,7 @@ textarea{width:100%;height:170px;border:0;border-radius:20px;background:var(--fi
   function render() {
     roll++;
     var f = document.activeElement, key = f && f.dataset && f.dataset.a ? '[data-a="' + f.dataset.a + '"][data-v="' + f.dataset.v + '"]' : null;
+    if (ui.view !== 'game') checkNew();
     theme(); ambient();
     var sheet = el.querySelector('.sheet.bots'), down = sheet ? sheet.scrollTop : 0;
     var y = ui.view === 'game' ? 0 : (el.querySelector('.people') || {}).scrollLeft;
@@ -2192,21 +2321,16 @@ textarea{width:100%;height:170px;border:0;border-radius:20px;background:var(--fi
     state = E.replay(cfg, []);
     ui.view = 'game'; ui.num = ''; ui.msg = ''; ui.toast = null; ui.hits = []; save(); wake();
   }
-  /* Schreibt ein fertiges Spiel in die Statistik. Online-Mitspieler werden wie beim Einfügen von Daten
-     über Kennung oder Namen zugeordnet und sonst neu angelegt. */
+  /* Schreibt ein fertiges Spiel in die Statistik. Online-Mitspieler werden über ihre
+     Kennung zugeordnet und sonst neu angelegt. Bei ähnlichen Namen fragt die App danach, wer es ist. */
   function record(g, foreign) {
     if (db.history.some(function (m) { return m.id === g.id; })) return false;
     var s = E.replay(g.cfg, g.events), cfg = g.cfg;
     if (s.winner < 0) return false;
     if (foreign) {
-      var used = [];
-      cfg = Object.assign({}, cfg, { players: cfg.players.map(function (p) {
-        var free = db.players.filter(function (q) { return used.indexOf(q.id) < 0; });
-        var hit = free.filter(function (q) { return q.id === p.id; })[0] || free.filter(function (q) { return q.name.toLowerCase() === p.name.toLowerCase(); })[0];
-        if (!hit) { hit = { id: byId(p.id) ? S.uid() : p.id, name: p.name }; db.players.push(hit); }
-        used.push(hit.id);
-        return { id: hit.id, name: hit.name };
-      }) });
+      var fresh = S.addPlayers(db, cfg.players);
+      S.split(db, cfg);
+      ui.unsure = (ui.unsure || []).concat(fresh.map(function (p) { return p.id; }));
     }
     db.history.push({ id: g.id, at: g.at, cfg: cfg, events: g.events, winner: s.winner, stats: s.players.map(function (p) { return p.st; }) });
     save();
@@ -2337,6 +2461,16 @@ textarea{width:100%;height:170px;border:0;border-radius:20px;background:var(--fi
     delmatch: function (id) {
       ask('Spiel löschen?', [['Löschen', function () { db.history = db.history.filter(function (m) { return m.id !== id; }); ui.detail = null; save(); }, 'danger'], cancel()], { text: 'Es verschwindet auch aus der Statistik.' });
     },
+    twin: function (id) {
+      var p = byId(id), list = visible().filter(function (q) { return q !== p; }), free = list.filter(function (q) { return !S.met(db, id, q.id); });
+      ask('Wer ist ' + p.name + ' wirklich?', [cancel()], { text: free.length ? 'Alle Spiele von ' + p.name + ' zählen dann für diesen Spieler. Du kannst es später wieder trennen.' : 'Hier kommt niemand infrage.' + (list.length ? ' Wer schon gegen ' + p.name + ' gespielt hat, ist jemand anderes.' : ''),
+        html: free.length ? '<div class="list pick">' + free.map(function (q) { return btn('merge', q.id, avatar(q) + '<span class="txt pad-l"><b>' + esc(q.name) + '</b></span>', 'cell'); }).join('') + '</div>' : '' });
+    },
+    merge: function (id) { ui.modal = null; if (S.merge(db, ui.player, id)) { ui.player = byId(id).id; save(); window.scrollTo(0, 0); } },
+    unmerge: function (id) {
+      var p = db.players.filter(function (q) { return q.id === id; })[0];
+      delete p.into; p.hidden = false; p.name = S.freeName(db, p.name, p.id); save();
+    },
     hide: function (id) {
       ask('Spieler entfernen?', [['Entfernen', function () { byId(id).hidden = true; db.picked = db.picked.filter(function (x) { return x !== id; }); ui.player = null; save(); }, 'danger'], cancel()],
         { text: 'Alte Spiele bleiben erhalten. Wer den Namen wieder einträgt, bekommt seine Statistik zurück.' });
@@ -2373,7 +2507,7 @@ textarea{width:100%;height:170px;border:0;border-radius:20px;background:var(--fi
 
   el.addEventListener('click', function (e) {
     var b = e.target.closest('[data-a]');
-    if (!b && e.target.classList.contains('veil') && !ui.modal.row) { ui.modal = null; return render(); }
+    if (!b && e.target.classList.contains('veil') && !ui.modal.row && !ui.modal.must) { ui.modal = null; return render(); }
     if (!b || b.disabled) return;
     var svg = b.ownerSVGElement;
     if (svg && svg.getScreenCTM) {
@@ -2389,17 +2523,26 @@ textarea{width:100%;height:170px;border:0;border-radius:20px;background:var(--fi
     var name = S.cleanName(e.target.n.value);
     if (!name) return;
     if (e.target.classList.contains('join')) { joinRoom(name); return render(); }
-    var hit = db.players.filter(function (p) { return p.name.toLowerCase() === name.toLowerCase(); })[0];
+    var twin = db.players.filter(function (p) { return p.name.toLowerCase() === name.toLowerCase(); })[0], hit = twin && byId(twin.id);
     if (e.target.classList.contains('rename')) {
-      if (hit && hit.id !== ui.player) ask('Den Namen gibt es schon', [['OK', function () {}]]);
-      else byId(ui.player).name = name;
+      var me = byId(ui.player);
+      if (!hit || hit === me) me.name = name;
+      else if (S.met(db, me.id, hit.id)) ask('Den Namen gibt es schon', [['OK', function () {}]], { text: 'Die beiden haben schon gegeneinander gespielt, also braucht jeder einen eigenen Namen.' });
+      else askTwin(name, hit, function () { act.merge(hit.id); }, function () {});
       save(); return render();
     }
-    if (!hit) { hit = { id: S.uid(), name: name }; db.players.push(hit); }
-    hit.hidden = false;
-    if (db.picked.indexOf(hit.id) < 0 && db.picked.length < 8) db.picked.push(hit.id);
-    ui.added = hit.name + (db.picked.indexOf(hit.id) < 0 ? ' ist angelegt. Es spielen schon 8.' : ' ist dabei.');
-    addSheet(); save(); render();
+    var add = function (p) {
+      p.hidden = false;
+      if (db.picked.indexOf(p.id) < 0 && db.picked.length < 8) db.picked.push(p.id);
+      ui.added = p.name + (db.picked.indexOf(p.id) < 0 ? ' ist angelegt. Es spielen schon 8.' : ' ist dabei.');
+      addSheet(); save();
+    };
+    var make = function () { var p = { id: S.uid(), name: name }; db.players.push(p); return p; };
+    var like = hit || S.lookalike(db, name);
+    if (hit || !like) add(hit || make());
+    /* Der zweite Name bleibt bekannt, damit die Frage nur einmal kommt */
+    else askTwin(name, like, function () { make().into = like.id; add(like); }, function () { add(make()); });
+    render();
   });
   document.addEventListener('keydown', function (e) {
     if (ui.view !== 'game' || !state || /^(INPUT|TEXTAREA)$/.test(e.target.tagName)) return;
