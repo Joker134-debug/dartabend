@@ -5,7 +5,7 @@ const fs = require('fs'), path = require('path'), crypto = require('crypto');
 const root = path.join(__dirname, '..'), read = f => fs.readFileSync(path.join(root, f), 'utf8');
 const font = (fam, file, w) => `@font-face{font-family:"${fam}";font-weight:${w};font-display:swap;src:url(data:font/woff2;base64,${fs.readFileSync(path.join(root, 'src/fonts', file)).toString('base64')}) format("woff2")}`;
 const css = [font('Inter', 'inter.woff2', '100 900'), read('src/style.css')].join('\n');
-const js = ['engine', 'store', 'board', 'app'].map(f => `<script>\n${read(`src/${f}.js`)}</script>`).join('\n');
+const js = ['vendor/peerjs.min', 'engine', 'store', 'net', 'board', 'app'].map(f => `<script>\n${read(`src/${f}.js`)}</script>`).join('\n');
 const page = head => read('src/index.html').replace('<!--HEAD-->', () => head + `<style>\n${css}</style>`).replace('<!--SCRIPTS-->', () => js);
 fs.rmSync(path.join(root, 'dist'), { recursive: true, force: true });
 fs.rmSync(path.join(root, 'docs'), { recursive: true, force: true });
