@@ -19,13 +19,16 @@ test('Chef wird nur der Erste mit Einrichtungscode', async () => {
   a.equal((await call('join', { code: SETUP, name: 'Zweiter' })).status, 403);
   const w = (await load).default, r = await w.fetch(new Request('https://x/join', { method: 'POST', body: '{"code":"","name":"X"}' }), { DB: d1() }); a.equal(r.status, 403, 'ohne Einrichtungscode kommt niemand hinein');
 });
-test('Ohne Einladung kommt niemand hinein, neue Einladung macht die alte ungültig', async () => {
+test('Ohne Einladung kommt niemand hinein, Einladungen lassen sich sperren', async () => {
   const { call, chief } = await server(), i = await call('invite', {}, chief.token);
   a.equal((await call('join', { code: 'FALSCH2345', name: 'X' })).status, 403);
-  a.equal((await call('code', { code: i.code.toLowerCase().replace(/(.{5})/, '$1 ') })).kind, 'invite');
+  a.equal((await call('code', { code: i.code.toLowerCase().replace(/(.{4})/, '$1 ') })).kind, 'invite');
   const b = await call('join', { code: i.code, name: 'Ben' }); a.equal(b.me.chief, false);
   a.equal((await call('invite', {}, b.token)).status, 403); a.equal((await call('invite')).status, 401);
-  await call('invite', {}, chief.token); a.equal((await call('join', { code: i.code, name: 'Cem' })).status, 403);
+  for (let n = 0; n < 4; n++) await call('invite', {}, chief.token);
+  a.equal((await call('join', { code: i.code, name: 'Cem' })).me.name, 'Cem', 'neue Einladungen lassen alte gültig');
+  const l = await call('invite', {}, chief.token); a.equal((await call('code', { code: i.code })).status, 403, 'höchstens fünf sind offen'); a.equal((await call('code', { code: l.code })).kind, 'invite');
+  a.equal((await call('invite', { off: true }, b.token)).status, 403); await call('invite', { off: true }, chief.token); a.equal((await call('join', { code: l.code, name: 'Dan' })).status, 403);
 });
 test('Obergrenze hält auch bei gleichzeitigen Anfragen', async () => {
   const { call, chief } = await server(4), i = (await call('invite', {}, chief.token)).code;
