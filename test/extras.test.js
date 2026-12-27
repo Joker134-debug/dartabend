@@ -54,7 +54,7 @@ for (const [n, w, h, look] of [['iphone', 390, 844, 'light'], ['klein', 320, 568
   const p = await open(w, h, ['Anna'], look); await p.t('Computergegner auswählen'); a.equal(await p.locator('.foe').count(), 19); await p.shot('gegner_' + n);
   a.ok(await p.evaluate(() => [...document.querySelectorAll('.foe b')].every(e => e.scrollWidth <= e.clientWidth + 1)), 'Name abgeschnitten');
   await p.locator('.foe', { hasText: 'Hermanski' }).click(); await p.locator('.foe', { hasText: 'Luke Littler' }).click();
-  a.ok(await p.locator('.sheet').evaluate(e => e.scrollTop > 0), 'Liste springt nach oben'); a.equal(await p.locator('.foe.on').count(), 2); await p.shot('gegner2_' + n);
+  const y = () => p.locator('.sheet').evaluate(e => e.scrollTop); await p.locator('.foe').last().evaluate(e => e.scrollIntoView({ block: 'center' })); const at = await y(); await p.locator('.foe').last().click(); a.equal(await y(), at, 'Liste springt'); await p.locator('.foe').last().click(); a.equal(await p.locator('.foe.chosen').count(), 2); await p.shot('gegner2_' + n);
   await p.t('Fertig'); await p.wide(); a.equal(await p.locator('.person.on').count(), 3); await p.shot('gegner3_' + n);
   await p.locator('.person', { hasText: 'Hermanski' }).click(); a.equal(await p.locator('.person.on').count(), 2);
   await p.t('Spiel starten'); await p.t('60'); await p.locator('.b-hit').first().waitFor(); await p.shot('gegner4_' + n); await p.locator('.keys').waitFor();

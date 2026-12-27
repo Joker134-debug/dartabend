@@ -26,6 +26,6 @@ const web = page(`<link rel="manifest" href="manifest.webmanifest"><link rel="ic
 `, true);
 fs.writeFileSync(path.join(root, 'docs/index.html'), web);
 fs.writeFileSync(path.join(root, 'docs/manifest.webmanifest'), JSON.stringify({ name: 'Dartabend', short_name: 'Dartabend', lang: 'de', start_url: './', scope: './', display: 'standalone',
-  background_color: '#0b0b10', theme_color: '#0b0b10', icons: [192, 512].map(s => ({ src: `icon-${s}.png`, sizes: `${s}x${s}`, type: 'image/png' })) }, null, 1));
+  background_color: '#0b0b10', theme_color: '#0b0b10', icons: [192, 512].map(s => ({ src: `icon-${s}.png`, sizes: `${s}x${s}`, type: 'image/png' })).concat({ src: 'icon-maskable.png', sizes: '512x512', type: 'image/png', purpose: 'maskable' }) }, null, 1));
 fs.writeFileSync(path.join(root, 'docs/sw.js'), read('src/sw.js').replace('__VERSION__', crypto.createHash('sha1').update(web).digest('hex').slice(0, 10)));
-for (const s of [180, 192, 512]) fs.copyFileSync(path.join(root, `src/icons/icon-${s}.png`), path.join(root, `docs/icon-${s}.png`));
+for (const s of [180, 192, 512, 'maskable']) fs.copyFileSync(path.join(root, `src/icons/icon-${s}.png`), path.join(root, `docs/icon-${s}.png`));

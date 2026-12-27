@@ -1,5 +1,7 @@
-/* Offline-Betrieb: erst Netz versuchen (für Updates), sonst die gespeicherte Fassung */
-var CACHE = 'dart-cd4f601450';
+/* Offline-Betrieb: erst Netz versuchen (für Updates), sonst die gespeicherte Fassung.
+   Bei schlechtem Empfang wartet niemand länger als WAIT, die neue Fassung kommt dann beim nächsten Start. */
+var WAIT = 3000;
+var CACHE = 'dart-1ea0da9019';
 var FILES = ['./', 'manifest.webmanifest', 'icon-180.png', 'icon-192.png', 'icon-512.png'];
 self.addEventListener('install', function (e) {
   e.waitUntil(caches.open(CACHE).then(function (c) { return c.addAll(FILES); }).then(function () { return self.skipWaiting(); }));
@@ -15,8 +17,12 @@ self.addEventListener('fetch', function (e) {
   if (e.request.method !== 'GET' || url.origin !== location.origin) return;
   FILES.forEach(function (f) { if (new URL(f, location.href).href === url.href) key = f; });
   if (!key) return;
-  e.respondWith(fetch(e.request).then(function (r) {
+  var net = fetch(e.request).then(function (r) {
     if (r.ok && (!page || url.pathname === new URL('./', location.href).pathname)) { var copy = r.clone(); caches.open(CACHE).then(function (c) { return c.put(key, copy); }); }
     return r;
-  }).catch(function () { return caches.match(key); }));
+  });
+  var saved = function () { return caches.match(key); };
+  e.waitUntil(net.catch(function () {}));
+  e.respondWith(Promise.race([net, new Promise(function (ok) { setTimeout(ok, WAIT); }).then(saved)])
+    .then(function (r) { return r || net; }, saved));
 });
