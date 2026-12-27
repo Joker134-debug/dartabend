@@ -1,9 +1,9 @@
 /* Oberfläche. Zeichnet bei jeder Aktion den aktuellen Bildschirm neu. */
 (function () {
   'use strict';
-  var E = window.Engine, S = window.Store, N = window.Net, A = window.Account, R = window.Round, B = window.Bot, P = window.Practice, V = window.Evening, root = document.documentElement, el = document.getElementById('app'), bg = document.getElementById('bg');
+  var E = window.Engine, S = window.Store, N = window.Net, A = window.Account, R = window.Round, B = window.Bot, P = window.Practice, V = window.Evening, Sound = window.Voice.player(window.VOICE_PACK), root = document.documentElement, el = document.getElementById('app'), bg = document.getElementById('bg');
   var db = S.load(), saveFailed = false;
-  var ui = { view: 'home', num: '', mult: 'S', msg: '', modal: null, detail: null, player: null, range: 'all', rules: false, toast: null, hits: [], fx: null };
+  var ui = { view: 'home', num: '', mult: 'S', msg: '', modal: null, detail: null, player: null, range: 'all', rules: false, toast: null, hits: [], fx: null, quips: {} };
   var state = null, drill = null, room = null, toastTimer = 0, lock = null, roll = 0;
   var calm = window.matchMedia ? window.matchMedia('(prefers-reduced-motion: reduce)') : { matches: true };
 
@@ -268,7 +268,7 @@
   function sayGoal() {
     if (drill.over) return;
     var g = P.goal(drill, drill.turn);
-    say((drill.players.length > 1 && !drill.visit.length ? nameOf(drill.players[drill.turn]) + ', ' : '') + (g === 'D25' ? 'Bull' : g === '25' ? 'Bull oder 25' : g.replace('D', 'Doppel ').replace('T', 'Triple ')));
+    say([drill.players.length > 1 && !drill.visit.length ? Sound.name(nameOf(drill.players[drill.turn])) : null, g === 'D25' ? Sound.line('bull') : g === '25' ? Sound.line('any') : /^\d/.test(g) ? 'p' + g : g]);
   }
   function drillBegin(cfg) {
     db.practice.current = { id: S.uid(), at: Date.now(), cfg: cfg, events: [] };
@@ -279,7 +279,7 @@
     var i = drill.turn, p = drill.players[i], was = P.goal(drill, i), pts = p.pts;
     db.practice.current.events.push(ev); drill = P.replay(drill.cfg, db.practice.current.events); ui.toast = null;
     if (navigator.vibrate) navigator.vibrate(ev === 'H' ? 30 : 8);
-    if (drill.over) { ui.fx = 'win'; say('Geschafft'); }
+    if (drill.over) { ui.fx = 'win'; say([Sound.line('done')]); }
     else {
       var got = drill.players[i].pts - pts;
       if (got) toast('+' + drillValue('target', got) + ' für ' + nameOf(p), p);
@@ -302,7 +302,8 @@
   }
   function settings() {
     return '<main class="page narrow"><h1>Einstellungen</h1><h2>Darstellung</h2>' + seg('theme', db.settings.theme, [['auto', 'Automatisch'], ['light', 'Hell'], ['dark', 'Dunkel']], 'Darstellung') +
-      '<h2>Im Spiel</h2><div class="list">' + sw('voice', 'Punkte ansagen') + sw('askDoubles', 'Nach Pfeilen auf Doppel fragen') + '</div><p class="foot">Die Frage nach den Doppelpfeilen kommt nur bei Eingabe als Summe und macht die Doppelquote genau.</p>' +
+      '<h2>Im Spiel</h2><div class="list">' + sw('voice', 'Punkte ansagen') + sw('quips', 'Sprüche bei Doppeln') + sw('askDoubles', 'Nach Pfeilen auf Doppel fragen') + '</div><p class="foot">Die Frage nach den Doppelpfeilen kommt nur bei Eingabe als Summe und macht die Doppelquote genau.</p>' +
+      '<p class="foot">Die Stimme ist computererzeugt und kein echter Mensch. Bleibt sie auf iPhone oder iPad stumm: Stummschalter lösen und lauter stellen.</p>' +
       (navigator.wakeLock ? '' : '<p class="foot">Dieses Gerät kann den Bildschirm nicht von selbst anlassen. Stell dafür in den Geräte-Einstellungen unter „Anzeige &amp; Helligkeit“ die automatische Sperre auf „Nie“.</p>') +
       R.section() + '<h2>Daten</h2><div class="list">' + btn('export', '', '<span>Daten kopieren</span>' + ic('next'), 'cell') + btn('import', '', '<span>Daten einfügen</span>' + ic('next'), 'cell') + '</div>' +
       '<p class="foot">' + (A.me() ? 'Eine Kopie zum Aufheben.' : 'Alles liegt nur auf diesem Gerät. So kommt es auf ein anderes: hier kopieren, dort einfügen.') + ' Gleiche Namen gelten als dieselbe Person.</p>' +
@@ -974,11 +975,20 @@
   }
 
   /* ---------- Spielzüge ---------- */
-  function say(t) {
-    if (!db.settings.voice || !window.speechSynthesis) return;
-    var u = new SpeechSynthesisUtterance(t);
-    u.lang = 'de-DE';
-    window.speechSynthesis.cancel(); window.speechSynthesis.speak(u);
+  /* Spielt Aufnahmen hintereinander, Schlüssel siehe script() in src/voice.js */
+  function say(keys) { if (db.settings.voice) Sound.say(keys); }
+  ['pointerup', 'touchend', 'click'].forEach(function (e) {
+    document.addEventListener(e, function () { if (db.settings.voice) Sound.unlock(); }, true);
+  });
+  /* Spruch, wenn ein Mensch auf einem Doppel steht. Pro Spieler, Leg und Rest nur einmal. */
+  function quip(p) {
+    var d = state.cfg.out !== 'single' && p.open && !isBot(p.id) ? window.Voice.doubleFor(p.score) : 0;
+    var k = [db.current.id, state.legNo, p.id, p.score].join();
+    if (!db.settings.quips || !d || ui.quips[k]) return null;
+    ui.quips[k] = true;
+    var q = Sound.quip(d);
+    if (!ui.toast) toast(q.text, p);
+    return q.key;
   }
   function toast(t, who) {
     ui.toast = { text: t, who: who }; clearTimeout(toastTimer);
@@ -994,7 +1004,7 @@
   function takeBack() {
     /* Pfeile des Computers gehen mit zurück, bis wieder ein Mensch dran ist */
     do { db.current.events.pop(); state = E.replay(db.current.cfg, db.current.events); } while (botTurn() && db.current.events.length);
-    clearSplash(); ui.hits.pop(); ui.msg = ''; ui.toast = null; closeAsk(); save();
+    clearSplash(); Sound.stop(); ui.hits.pop(); ui.msg = ''; ui.toast = null; closeAsk(); save();
   }
   function commit(ev) {
     clearSplash();
@@ -1002,27 +1012,33 @@
     try { next = E.replay(db.current.cfg, db.current.events.concat(ev)); } catch (e) { ui.msg = e.message; return false; }
     db.current.events.push(ev); state = next; ui.fx = null;
     if (state.cfg.game === 'x01' && state.legNo === wasLeg) ui.roll = [who, before, state.players[who].score]; ui.num = ''; ui.msg = ''; ui.mult = 'S'; ui.toast = null;
-    var l = state.last, hero = state.players[who];
+    var l = state.last, hero = state.players[who], says = [], up = state.players[state.turn];
     if (navigator.vibrate) navigator.vibrate(8);
     if (l) {
       ui.hits = [];
       who = nameOf(state.players[l.player]);
       var x01 = state.cfg.game === 'x01';
-      if (l.match) { ui.fx = 'win'; say('Spiel für ' + who); }
+      if (l.match) { ui.fx = 'win'; say([Sound.name(who), Sound.line('match')]); }
       else if (l.leg) {
         toast((l.set && state.cfg.sets > 1 ? 'Satz' : 'Leg') + ' für ' + who + ' mit ' + l.darts + ' Pfeilen' + (x01 ? ', Finish ' + l.from : ''), state.players[l.player]);
-        say('Leg für ' + who);
-      } else if (l.bust) { toast(who + ' hat überworfen', state.players[l.player]); say('Überworfen'); }
+        say([Sound.name(who), Sound.line('leg')]);
+      } else if (l.bust) { toast(who + ' hat überworfen', state.players[l.player]); says = [Sound.line('bust')]; }
       else if (x01) {
         if (l.pts === 180) { splash('<b>180</b>', state.players[l.player].id, 1600); toast('180 für ' + who, state.players[l.player]); }
-        var p = state.players[state.turn];
-        say(l.pts + (p.open && E.checkout(p.score, 3, state.cfg.out) ? '. ' + nameOf(p) + ', Rest ' + p.score : ''));
+        says = [Sound.points(l.pts)];
       }
     }
     if (before !== 2 && state.legNo === wasLeg && madhouse(hero)) {
       splash('<p class="welcome"><span>WELCOME</span><span>WELCOME</span><span>MEINE FREUNDE</span><small>' + esc(nameOf(hero)) + ' ist im Madhouse</small></p>', hero.id, 3000);
-      say('Welcome, welcome, meine Freunde!');
+      says.push(Sound.line('welcome'));
     }
+    /* Wer jetzt wirft und auf einem Finish steht, hört seinen Rest oder den Spruch zum Doppel */
+    if (state.cfg.game === 'x01' && state.legNo === wasLeg && state.winner < 0) {
+      var line = l || !madhouse(up) ? quip(up) : null;
+      if (l && !isBot(up.id) && up.open && E.checkout(up.score, 3, state.cfg.out)) says.push(Sound.name(nameOf(up)), line || 'n' + up.score);
+      else if (line) says.push(line);
+    }
+    if (says.length) say(says);
     save();
     return true;
   }
@@ -1206,7 +1222,7 @@
       if (!open) return end();
       ask('Turnier abbrechen?', [['Turnier abbrechen', end, 'danger'], ['Weiterspielen', function () {}]], { text: 'Die Tabelle geht verloren. Fertige Spiele bleiben in der Statistik.' });
     },
-    toggle: function (k) { db.settings[k] = !db.settings[k]; save(); if (k === 'voice') say('Ansage an'); },
+    toggle: function (k) { db.settings[k] = !db.settings[k]; save(); if (k === 'voice') { if (db.settings.voice) say([Sound.line('hello')]); else Sound.stop(); } },
     theme: function (v) { db.settings.theme = v; save(); },
     input: function (v) {
       if (v === 'sum' && state.visit.darts.length) { toast('Summe geht wieder ab der nächsten Aufnahme', state.players[state.turn]); }

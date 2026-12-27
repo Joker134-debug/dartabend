@@ -5,6 +5,7 @@ Dart-Zähler für Laptop, iPad (ab iPadOS 15) und iPhone. Eine Web-App ohne Fram
 - `src/engine.js` Spielregeln, Checkout-Wege, Statistik. Ohne Oberfläche, läuft auch in Node.
 - `src/bot.js` Computergegner: Zielwahl und Streuung. Die Gegner stehen in `FUN` und `TOP`. Kennungen beginnen mit `bot-`, sind für Menschen gesperrt und dürfen sich nie ändern, weil gespeicherte Spiele daran hängen. Rangliste und Averages in `TOP` ab und zu nachziehen, samt `TOP_DATE`. Echte Namen vor einer bezahlten Fassung entfernen oder erlauben lassen.
 - `src/practice.js` Trainingsspiele Around the Clock und Hit the Target: Regeln, Zufallsziele, Bestwert-Schlüssel. Ohne Oberfläche.
+- `src/voice.js` Texte der Ansagen und Doppel-Sprüche samt Abspielen, `src/stimme/` die fertigen Aufnahmen.
 - `src/store.js` Speicherung auf dem Gerät, Export und Import.
 - `src/net.js` Online-Spiel: Raum, Übertragung, Prüfung fremder Nachrichten. Ohne Oberfläche.
 - `src/board.js`, `src/app.js`, `src/style.css` Oberfläche.
@@ -27,6 +28,12 @@ Bauen: `node tools/build.js` (nur Node nötig). Testen: `npm i`, `npm test`, `CH
 - `db.tour` hält Spieler, Regeln und Paarungen (jeder gegen jeden). Ein Spiel gehört über seine Kennung dazu und wird in `archive()` eingetragen.
 - Bildschirmfüllende Einblendungen (180, Madhouse bei 2 Rest) laufen über `splash()` neben `#app`, damit sie das Neuzeichnen überstehen.
 - Spiele gegen den Computer zählen für Average und Bestwerte, nicht für die Siege in der Rangliste.
+
+## Sprachausgabe
+- Alle Texte stehen in `src/voice.js`: `QUIPS` (Sprüche je Doppel), `LINES` (Ansagen mit mehreren Fassungen), `NAMES` (Vornamen, die angesagt werden). Nach jeder Änderung dort oder an den Dartbots `python tools/stimme.py MODELLORDNER` laufen lassen (rund fünf Minuten), dann bauen. `test/voice.test.js` merkt, wenn Aufnahmen fehlen.
+- Die Stimme kommt aus dem freien Modell Supertonic 3 (OpenRAIL-M) und ist keine nachgeahmte Person. Der Hinweis „computererzeugt“ in den Einstellungen ist Pflicht der Lizenz.
+- Im Web liegen die Aufnahmen in `docs/ansage-….bin`, geladen erst bei eingeschalteter Ansage und danach offline verfügbar. In `dist/Dartabend.html` sind sie eingebettet.
+- In den Sprüchen stehen echte Spielernamen: vor einer bezahlten Fassung entfernen oder erlauben lassen.
 
 ## Dartabend und Bilder
 - `src/evening.js` rechnet das Abendfazit aus (`games`, `summary`) und zeichnet die Bilder zum Teilen (`draw`). Ein Abend geht bis 6 Uhr morgens. Es zählen nur Spiele zwischen Menschen.
