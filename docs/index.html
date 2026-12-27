@@ -4,7 +4,7 @@
 <meta name="claude:search" content="Dart-Zähler für mehrere Spieler an einem Gerät: 301, 501, 701 und Cricket mit Legs und Sätzen, Average, Doppelquote, Checkout-Vorschlägen und Statistik. Eingabe als Summe, über Tasten oder direkt auf der gezeichneten Dartscheibe. Darts scoreboard, scorer, counter.">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover,interactive-widget=resizes-content">
 <meta name="color-scheme" content="light dark">
-<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'sha256-V6DhvgpnuqeRPk+J63lK2gTDf3GE+bx/myJAVFpSfNg=' 'sha256-aqlsy+Yfg4fDBmuV4O9Hn9x5qeJcx4rRNjM0TFFZrCc=' 'sha256-8xaF+CqoKI8oEP36LYa9jaJybwxqEZh8YOJllnTHMfs=' 'sha256-lmww0L59IRlK0HEGZVxPn4yeOEuydoPwkCEv58o13bI=' 'sha256-ravkT6pjX4OYyN6ZBz9Odm7juH989hkQIl2Voz+souU=' 'sha256-aTGyGW/LkjBo9kl6q0LVvk9FNkGTFNwQnlWCjBWD9AE=' 'sha256-TR+phoCWgsXmqNg0SK2kaNEa4DLmqtG32ZohvoN6GIk=' 'sha256-HCCoqgrfDXBLwZ2TNGS5XlEW29Ez1DDXJGlxipa/Odg='; style-src 'unsafe-inline'; img-src 'self' data:; font-src data:; connect-src 'self' https://0.peerjs.com wss://0.peerjs.com; manifest-src 'self'; worker-src 'self'; base-uri 'none'; form-action 'none'"><meta name="referrer" content="no-referrer">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'sha256-V6DhvgpnuqeRPk+J63lK2gTDf3GE+bx/myJAVFpSfNg=' 'sha256-kiXfIm+Nhels8m06bczxfFR07xltardLVQBAE6ejlnM=' 'sha256-8xaF+CqoKI8oEP36LYa9jaJybwxqEZh8YOJllnTHMfs=' 'sha256-lmww0L59IRlK0HEGZVxPn4yeOEuydoPwkCEv58o13bI=' 'sha256-ravkT6pjX4OYyN6ZBz9Odm7juH989hkQIl2Voz+souU=' 'sha256-aTGyGW/LkjBo9kl6q0LVvk9FNkGTFNwQnlWCjBWD9AE=' 'sha256-TR+phoCWgsXmqNg0SK2kaNEa4DLmqtG32ZohvoN6GIk=' 'sha256-OwttMVS4Y04a66nRgAv0r9D7ligcbc+OO/0BXEDaeNM='; style-src 'unsafe-inline'; img-src 'self' data:; font-src data:; connect-src 'self' https://0.peerjs.com wss://0.peerjs.com; manifest-src 'self'; worker-src 'self'; base-uri 'none'; form-action 'none'"><meta name="referrer" content="no-referrer">
 <link rel="manifest" href="manifest.webmanifest"><link rel="icon" href="icon-192.png"><link rel="apple-touch-icon" href="icon-180.png">
 <meta name="apple-mobile-web-app-capable" content="yes"><meta name="apple-mobile-web-app-title" content="Dartabend"><meta name="theme-color" media="(prefers-color-scheme: light)" content="#eef0f6"><meta name="theme-color" media="(prefers-color-scheme: dark)" content="#0b0b10"><meta name="apple-mobile-web-app-status-bar-style" content="default">
 <style>
@@ -150,6 +150,9 @@ textarea{width:100%;height:170px;border:0;border-radius:20px;background:var(--fi
 .way{display:flex;justify-content:center;align-items:center;min-height:42px}
 .way b{font:700 21px/1 var(--num);padding:9px 14px;margin:0 3px;border-radius:19px;background:var(--fill)}
 .on .way b{background:#fff;color:rgb(var(--b))}
+/* Stellweg: nur umrandet, damit er nicht mit einem Finish verwechselt wird */
+.on .way .set{background:none;color:#fff;box-shadow:inset 0 0 0 2px rgba(255,255,255,.85)}
+.way small{margin:0 5px;font-weight:600;white-space:nowrap}
 .card footer{display:flex;justify-content:space-between;margin-top:8px}
 .card footer span{display:flex;flex-direction:column}
 .card footer span+span{text-align:right}
@@ -427,6 +430,9 @@ textarea{width:100%;height:170px;border:0;border-radius:20px;background:var(--fi
 .hitmiss button{display:flex;align-items:center;justify-content:center}.hitmiss button:first-child{background:var(--key)}
 .hitmiss .ic{margin-right:8px}
 @media(orientation:landscape) and (max-height:500px){.drill .hitmiss button{min-height:44px;font-size:17px}.drill .boardpad{height:auto!important;flex:1 1 0!important;min-height:0!important}}
+/* Drei Stellpfeile auf dem Handy: kurzer Pfeil statt Wort, auf ganz schmalen Geräten nur die Felder */
+@media(max-width:600px){.way small{margin:0 3px}.way .set{flex:none;padding-left:7px;padding-right:7px;font-size:14px}.way .tight{margin:0 0 0 2px;font-size:13px}.way .tight span{display:none}.way .tight:before{content:"→"}}
+@media(max-width:374px){.way .tight{display:none}}
 </style>
 </head><body><div id="bg" aria-hidden="true"><i class="show"></i><i></i></div><span id="probe" aria-hidden="true">000</span><div id="app"></div><div id="splash" role="status"></div>
 <script>
@@ -524,6 +530,57 @@ textarea{width:100%;height:170px;border:0;border-radius:20px;background:var(--fi
   function minDarts(score, out) {
     var p = checkout(score, 3, out);
     return p ? p.length : 0;
+  }
+
+  /* ---------- Stellweg ---------- */
+
+  /* Reihenfolge auf der Scheibe: Wer ein Feld verfehlt, trifft meist den Nachbarn */
+  var RING = [20, 1, 18, 4, 13, 6, 10, 15, 2, 17, 3, 19, 7, 16, 8, 11, 14, 9, 12, 5];
+  var BUST = 12;
+  /* Wie gern lässt man diesen Rest für die nächste Aufnahme stehen? 0 ist am besten. Gerade
+     Hälften wie 40, 32, 24 und 16 verzeihen einen Fehlwurf ins einfache Feld. */
+  var LEAVE = { 40: 0, 32: 0, 24: 0.3, 36: 0.3, 16: 0.3, 20: 0.4, 8: 0.6, 12: 0.7, 28: 0.9, 4: 1, 2: 1.6 };
+
+  function leaveCost(r, out) {
+    if (r < (out === 'single' ? 1 : 2)) return BUST;
+    var need = checkout(r, 3, out), n = need ? need.length : 0;
+    if (n === 1 && out === 'single') return r <= 20 ? 0 : 1;
+    if (n === 1 && r <= 40 && r % 2 === 0) return LEAVE[r] === undefined ? 1.1 : LEAVE[r];
+    if (n === 1) return 1.8;
+    if (n && r <= 60) return 2 + r / 200;
+    /* Weit weg vom Doppel zählen vor allem Punkte, und der Rest soll ausgehen */
+    return (n === 2 ? 2.5 : n ? 3 : 4.5) + (r - 60) / 40;
+  }
+  /* Was passiert, wenn man auf dieses Feld zielt: [Wahrscheinlichkeit, Punkte] */
+  function outcomes(d) {
+    var i = RING.indexOf(d.n), a = RING[(i + 1) % 20], b = RING[(i + 19) % 20];
+    return d.m === 1 ? [[0.9, d.n], [0.05, a], [0.05, b]]
+      : [[0.3, 3 * d.n], [0.56, d.n], [0.05, a], [0.05, b], [0.02, 3 * a], [0.02, 3 * b]];
+  }
+  var AIMS = ALL.filter(function (d) { return d.n !== 25 && d.m !== 2; }), plans = {};
+  function plan(score, k, out) {
+    var key = out + score + '/' + k;
+    if (plans[key]) return plans[key];
+    if (score < 2 || !k) return { cost: leaveCost(score, out), dart: null };
+    var best = null;
+    AIMS.forEach(function (d) {
+      if (leaveCost(score - d.v, out) === BUST) return;
+      var c = outcomes(d).reduce(function (sum, o) { return sum + o[0] * plan(score - o[1], k - 1, out).cost; }, 0);
+      if (!best || c < best.cost - 1e-9) best = { cost: c, dart: d };
+    });
+    return (plans[key] = best || { cost: BUST, dart: null });
+  }
+  /* Kein Finish mehr mit "darts" Pfeilen: Was wirft man, damit ein gutes Doppel stehen bleibt?
+     Liefert { path, rest } oder null, wenn ein Finish möglich oder der Rest noch zu hoch ist. */
+  function setup(score, darts, out) {
+    if (!darts || score > Math.max(190, 60 * darts + 40) || checkout(score, darts, out)) return null;
+    var path = [], rest = score;
+    for (var k = darts; k > 0; k--) {
+      var d = plan(rest, k, out).dart;
+      if (!d) return null;
+      path.push(d.code); rest -= d.v;
+    }
+    return checkout(rest, 3, out) ? { path: path, rest: rest } : null;
   }
 
   /* Wie viele der drei Pfeile konnten höchstens auf ein Doppel gehen? */
@@ -738,7 +795,7 @@ textarea{width:100%;height:170px;border:0;border-radius:20px;background:var(--fi
     return s;
   }
 
-  var api = { CRICKET: CRICKET, parseDart: parseDart, dartLabel: dartLabel, checkout: checkout, minDarts: minDarts,
+  var api = { CRICKET: CRICKET, parseDart: parseDart, dartLabel: dartLabel, checkout: checkout, setup: setup, minDarts: minDarts,
     maxDoubleDarts: maxDoubleDarts, checkSum: checkSum, replay: replay, emptyStats: emptyStats, mergeStats: mergeStats, avg: avg };
   if (typeof module !== 'undefined' && module.exports) module.exports = api;
   else root.Engine = api;
@@ -2124,14 +2181,28 @@ textarea{width:100%;height:170px;border:0;border-radius:20px;background:var(--fi
   }
   /* Madhouse: 2 Rest, nur noch die Doppel-1 hilft */
   function madhouse(p) { return state.cfg.game === 'x01' && state.cfg.out !== 'single' && p.open && p.score === 2; }
+  /* Zeile unter dem Rest: Finishweg, sonst Stellweg für die übrigen Pfeile. Bei Summeneingabe kennt die App
+     einzelne Pfeile nicht. Wer dort die ersten zwei Pfeile eintippt, sieht den Weg für den dritten. */
+  function wayRow(p, on, left) {
+    var out = state.cfg.out, score = p.score, pre = '';
+    if (madhouse(p)) pre = '<b class="mad">Madhouse</b>';
+    if (!p.open) return '<small>Doppel zum Reinkommen</small>';
+    if (on && ui.num && +ui.num <= 120 && left === 3 && db.settings.input === 'sum' && mayThrow()) {
+      var c = E.checkSum(state, +ui.num);
+      if (!c.error && !c.bust && !c.win && c.left <= 100) { score = c.left; left = 1; pre = '<small>3. Dart</small>'; }
+    }
+    var way = E.checkout(score, left, out), set = !way && on ? E.setup(score, left, out) : null;
+    return pre + (way || (set ? set.path : [])).map(function (d) { return '<b' + (set ? ' class="set"' : '') + '>' + E.dartLabel(d) + '</b>'; }).join('') +
+      (set ? '<small' + (set.path.length > 2 ? ' class="tight"' : '') + '><span>stellt </span>' + set.rest + '</small>' : '');
+  }
   function x01Cards() {
     return state.players.map(function (p, i) {
       var on = i === state.turn, left = 3 - (on ? state.visit.darts.length : 0);
-      var way = p.open ? E.checkout(p.score, left, state.cfg.out) : null, lv = p.lastVisit;
+      var lv = p.lastVisit;
       return '<article class="card glass' + (on ? ' on' : '') + '" style="' + tint(p.id) + '"' + (on ? ' aria-current="true"' : '') + '><header>' + avatar(p) + '<h2>' + esc(nameOf(p)) + '</h2>' +
         (i === state.starter ? '<em title="hat das Leg begonnen" aria-label="hat das Leg begonnen"></em>' : '') + '<div class="legs">' + legsText(p) + '</div></header>' +
         '<div class="mid"><div class="left">' + p.score + '</div>' + trend(i) + '</div>' +
-        '<div class="way">' + (madhouse(p) ? '<b class="mad">Madhouse</b>' : '') + (way ? way.map(function (d) { return '<b>' + E.dartLabel(d) + '</b>'; }).join('') : !p.open ? '<small>Doppel zum Reinkommen</small>' : '') + '</div>' +
+        '<div class="way">' + wayRow(p, on, left) + '</div>' +
         '<footer><span><small>Average</small><b>' + dec(E.avg(p.st.pts, p.st.darts)) + '</b></span><span><small>Letzte</small><b>' + (lv ? (lv.bust ? 'Bust' : lv.pts) : '–') + '</b></span><span class="lg"><small>Pfeile</small><b>' + p.legDarts + '</b></span></footer></article>';
     }).join('');
   }

@@ -139,6 +139,9 @@ textarea{width:100%;height:170px;border:0;border-radius:20px;background:var(--fi
 .way{display:flex;justify-content:center;align-items:center;min-height:42px}
 .way b{font:700 21px/1 var(--num);padding:9px 14px;margin:0 3px;border-radius:19px;background:var(--fill)}
 .on .way b{background:#fff;color:rgb(var(--b))}
+/* Stellweg: nur umrandet, damit er nicht mit einem Finish verwechselt wird */
+.on .way .set{background:none;color:#fff;box-shadow:inset 0 0 0 2px rgba(255,255,255,.85)}
+.way small{margin:0 5px;font-weight:600;white-space:nowrap}
 .card footer{display:flex;justify-content:space-between;margin-top:8px}
 .card footer span{display:flex;flex-direction:column}
 .card footer span+span{text-align:right}
@@ -416,3 +419,6 @@ textarea{width:100%;height:170px;border:0;border-radius:20px;background:var(--fi
 .hitmiss button{display:flex;align-items:center;justify-content:center}.hitmiss button:first-child{background:var(--key)}
 .hitmiss .ic{margin-right:8px}
 @media(orientation:landscape) and (max-height:500px){.drill .hitmiss button{min-height:44px;font-size:17px}.drill .boardpad{height:auto!important;flex:1 1 0!important;min-height:0!important}}
+/* Drei Stellpfeile auf dem Handy: kurzer Pfeil statt Wort, auf ganz schmalen Geräten nur die Felder */
+@media(max-width:600px){.way small{margin:0 3px}.way .set{flex:none;padding-left:7px;padding-right:7px;font-size:14px}.way .tight{margin:0 0 0 2px;font-size:13px}.way .tight span{display:none}.way .tight:before{content:"→"}}
+@media(max-width:374px){.way .tight{display:none}}

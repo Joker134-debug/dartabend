@@ -491,14 +491,28 @@
   }
   /* Madhouse: 2 Rest, nur noch die Doppel-1 hilft */
   function madhouse(p) { return state.cfg.game === 'x01' && state.cfg.out !== 'single' && p.open && p.score === 2; }
+  /* Zeile unter dem Rest: Finishweg, sonst Stellweg für die übrigen Pfeile. Bei Summeneingabe kennt die App
+     einzelne Pfeile nicht. Wer dort die ersten zwei Pfeile eintippt, sieht den Weg für den dritten. */
+  function wayRow(p, on, left) {
+    var out = state.cfg.out, score = p.score, pre = '';
+    if (madhouse(p)) pre = '<b class="mad">Madhouse</b>';
+    if (!p.open) return '<small>Doppel zum Reinkommen</small>';
+    if (on && ui.num && +ui.num <= 120 && left === 3 && db.settings.input === 'sum' && mayThrow()) {
+      var c = E.checkSum(state, +ui.num);
+      if (!c.error && !c.bust && !c.win && c.left <= 100) { score = c.left; left = 1; pre = '<small>3. Dart</small>'; }
+    }
+    var way = E.checkout(score, left, out), set = !way && on ? E.setup(score, left, out) : null;
+    return pre + (way || (set ? set.path : [])).map(function (d) { return '<b' + (set ? ' class="set"' : '') + '>' + E.dartLabel(d) + '</b>'; }).join('') +
+      (set ? '<small' + (set.path.length > 2 ? ' class="tight"' : '') + '><span>stellt </span>' + set.rest + '</small>' : '');
+  }
   function x01Cards() {
     return state.players.map(function (p, i) {
       var on = i === state.turn, left = 3 - (on ? state.visit.darts.length : 0);
-      var way = p.open ? E.checkout(p.score, left, state.cfg.out) : null, lv = p.lastVisit;
+      var lv = p.lastVisit;
       return '<article class="card glass' + (on ? ' on' : '') + '" style="' + tint(p.id) + '"' + (on ? ' aria-current="true"' : '') + '><header>' + avatar(p) + '<h2>' + esc(nameOf(p)) + '</h2>' +
         (i === state.starter ? '<em title="hat das Leg begonnen" aria-label="hat das Leg begonnen"></em>' : '') + '<div class="legs">' + legsText(p) + '</div></header>' +
         '<div class="mid"><div class="left">' + p.score + '</div>' + trend(i) + '</div>' +
-        '<div class="way">' + (madhouse(p) ? '<b class="mad">Madhouse</b>' : '') + (way ? way.map(function (d) { return '<b>' + E.dartLabel(d) + '</b>'; }).join('') : !p.open ? '<small>Doppel zum Reinkommen</small>' : '') + '</div>' +
+        '<div class="way">' + wayRow(p, on, left) + '</div>' +
         '<footer><span><small>Average</small><b>' + dec(E.avg(p.st.pts, p.st.darts)) + '</b></span><span><small>Letzte</small><b>' + (lv ? (lv.bust ? 'Bust' : lv.pts) : '–') + '</b></span><span class="lg"><small>Pfeile</small><b>' + p.legDarts + '</b></span></footer></article>';
     }).join('');
   }

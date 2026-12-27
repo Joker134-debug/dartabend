@@ -94,6 +94,19 @@ test('Daten von einem Gerät auf das andere', async () => {
   a.deepEqual([...p.errs, ...q.errs], []);
 });
 
+for (const [name, size] of Object.entries({ ...sizes, mini: [320, 568] })) test('Stellweg: ' + name, async () => {
+  const p = await open(size, undefined, 'reduce', /ipad|klein/.test(name) ? 'light' : 'dark'), way = () => p.locator('.card.on .way').innerText().then(t => t.replace(/\s+/g, ' ').trim());
+  await players(p, ['Alexandra', 'Maximilian']); await p.t('301'); await p.t('Spiel starten');
+  await p.t('100'); await p.t('26');
+  await p.t('Tasten'); a.match(await way(), /^T20 T20 T19/); await p.fits('Stellweg 3'); await p.shot(name + '_stell3');
+  await p.t('20'); await p.t('20'); await p.t('1'); for (let i = 0; i < 3; i++) await p.t('Daneben');
+  a.equal(await way(), 'T20 T20 D20'); await p.t('Triple'); await p.t('T20'); a.equal(await way(), 'T20 D20'); await p.t('20');
+  a.equal(await way(), 'T20 stellt 20'); await p.fits('Stellweg'); await p.shot(name + '_stell1');
+  await p.t('20'); await p.t('Summe'); await p.t('26'); a.equal(await p.locator('.card.on .left').textContent(), '60');
+  await p.t('5'); a.equal(await way(), '3. Dart 15 stellt 40'); await p.fits('Stellweg Summe'); await p.shot(name + '_stellsumme');
+  a.deepEqual(p.errs, []);
+});
+
 test('Web-Fassung läuft ohne Netz weiter', async () => {
   const types = { html: 'text/html', js: 'text/javascript', png: 'image/png', webmanifest: 'application/manifest+json' };
   const srv = http.createServer((q, r) => { const f = path.join(dist, '../docs', q.url === '/' ? 'index.html' : q.url); if (!fs.existsSync(f)) { r.writeHead(404); return r.end(); } r.writeHead(200, { 'content-type': types[f.split('.').pop()] }); r.end(fs.readFileSync(f)); });

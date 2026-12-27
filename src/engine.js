@@ -84,6 +84,57 @@
     return p ? p.length : 0;
   }
 
+  /* ---------- Stellweg ---------- */
+
+  /* Reihenfolge auf der Scheibe: Wer ein Feld verfehlt, trifft meist den Nachbarn */
+  var RING = [20, 1, 18, 4, 13, 6, 10, 15, 2, 17, 3, 19, 7, 16, 8, 11, 14, 9, 12, 5];
+  var BUST = 12;
+  /* Wie gern lässt man diesen Rest für die nächste Aufnahme stehen? 0 ist am besten. Gerade
+     Hälften wie 40, 32, 24 und 16 verzeihen einen Fehlwurf ins einfache Feld. */
+  var LEAVE = { 40: 0, 32: 0, 24: 0.3, 36: 0.3, 16: 0.3, 20: 0.4, 8: 0.6, 12: 0.7, 28: 0.9, 4: 1, 2: 1.6 };
+
+  function leaveCost(r, out) {
+    if (r < (out === 'single' ? 1 : 2)) return BUST;
+    var need = checkout(r, 3, out), n = need ? need.length : 0;
+    if (n === 1 && out === 'single') return r <= 20 ? 0 : 1;
+    if (n === 1 && r <= 40 && r % 2 === 0) return LEAVE[r] === undefined ? 1.1 : LEAVE[r];
+    if (n === 1) return 1.8;
+    if (n && r <= 60) return 2 + r / 200;
+    /* Weit weg vom Doppel zählen vor allem Punkte, und der Rest soll ausgehen */
+    return (n === 2 ? 2.5 : n ? 3 : 4.5) + (r - 60) / 40;
+  }
+  /* Was passiert, wenn man auf dieses Feld zielt: [Wahrscheinlichkeit, Punkte] */
+  function outcomes(d) {
+    var i = RING.indexOf(d.n), a = RING[(i + 1) % 20], b = RING[(i + 19) % 20];
+    return d.m === 1 ? [[0.9, d.n], [0.05, a], [0.05, b]]
+      : [[0.3, 3 * d.n], [0.56, d.n], [0.05, a], [0.05, b], [0.02, 3 * a], [0.02, 3 * b]];
+  }
+  var AIMS = ALL.filter(function (d) { return d.n !== 25 && d.m !== 2; }), plans = {};
+  function plan(score, k, out) {
+    var key = out + score + '/' + k;
+    if (plans[key]) return plans[key];
+    if (score < 2 || !k) return { cost: leaveCost(score, out), dart: null };
+    var best = null;
+    AIMS.forEach(function (d) {
+      if (leaveCost(score - d.v, out) === BUST) return;
+      var c = outcomes(d).reduce(function (sum, o) { return sum + o[0] * plan(score - o[1], k - 1, out).cost; }, 0);
+      if (!best || c < best.cost - 1e-9) best = { cost: c, dart: d };
+    });
+    return (plans[key] = best || { cost: BUST, dart: null });
+  }
+  /* Kein Finish mehr mit "darts" Pfeilen: Was wirft man, damit ein gutes Doppel stehen bleibt?
+     Liefert { path, rest } oder null, wenn ein Finish möglich oder der Rest noch zu hoch ist. */
+  function setup(score, darts, out) {
+    if (!darts || score > Math.max(190, 60 * darts + 40) || checkout(score, darts, out)) return null;
+    var path = [], rest = score;
+    for (var k = darts; k > 0; k--) {
+      var d = plan(rest, k, out).dart;
+      if (!d) return null;
+      path.push(d.code); rest -= d.v;
+    }
+    return checkout(rest, 3, out) ? { path: path, rest: rest } : null;
+  }
+
   /* Wie viele der drei Pfeile konnten höchstens auf ein Doppel gehen? */
   function maxDoubleDarts(score) {
     var need = minDarts(score, 'double');
@@ -296,7 +347,7 @@
     return s;
   }
 
-  var api = { CRICKET: CRICKET, parseDart: parseDart, dartLabel: dartLabel, checkout: checkout, minDarts: minDarts,
+  var api = { CRICKET: CRICKET, parseDart: parseDart, dartLabel: dartLabel, checkout: checkout, setup: setup, minDarts: minDarts,
     maxDoubleDarts: maxDoubleDarts, checkSum: checkSum, replay: replay, emptyStats: emptyStats, mergeStats: mergeStats, avg: avg };
   if (typeof module !== 'undefined' && module.exports) module.exports = api;
   else root.Engine = api;

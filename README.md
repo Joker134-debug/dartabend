@@ -19,6 +19,10 @@ Bauen: `node tools/build.js` (nur Node nötig). Testen: `npm i`, `npm test`, `CH
 - Überworfen zählt als 3 Pfeile mit 0 Punkten. Rest 50 zählt bei Einzelpfeilen als Doppelversuch, wenn 25/Bull getroffen wurde oder es der letzte Pfeil war.
 - Speicherschlüssel `dart.v1`: bestehende Daten müssen nach Updates lesbar bleiben.
 
+## Finishweg und Stellweg
+- Geht mit den übrigen Pfeilen kein Finish, zeigt die Karte des Spielers am Zug den Stellweg (`setup()` in `src/engine.js`), umrandet statt gefüllt. Die Vorlieben für Reste stehen in `LEAVE`, Fehlwürfe ins Nachbarfeld sind eingerechnet.
+- Bei Summeneingabe gibt es keine einzelnen Pfeile: Tippt man die ersten zwei Pfeile ein, erscheint der Weg für den dritten.
+
 ## Turnier und Einblendungen
 - `db.tour` hält Spieler, Regeln und Paarungen (jeder gegen jeden). Ein Spiel gehört über seine Kennung dazu und wird in `archive()` eingetragen.
 - Bildschirmfüllende Einblendungen (180, Madhouse bei 2 Rest) laufen über `splash()` neben `#app`, damit sie das Neuzeichnen überstehen.
