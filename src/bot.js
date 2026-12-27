@@ -4,8 +4,8 @@
   'use strict';
   var E = root.Engine || (typeof require !== 'undefined' && require('./engine.js'));
   var ORDER = [20, 1, 18, 4, 13, 6, 10, 15, 2, 17, 3, 19, 7, 16, 8, 11, 14, 9, 12, 5];
-  /* Streuung in mm je Stärke, ermittelt durch Probespiele (test/bot.test.js) */
-  var LEVELS = { 30: 29, 45: 18, 60: 13, 80: 9.8 };
+  /* Streuung in mm je Stärke, ermittelt über je 10.000 Legs, Kontrolle in test/bot.test.js */
+  var LEVELS = { 30: 26, 45: 17.6, 60: 13.1, 80: 9.3 };
   /* Ringgrenzen: echte Scheibe und gezeichnete Scheibe (src/board.js) */
   var REAL = [0, 6.35, 15.9, 99, 107, 162, 170, 225], DRAWN = [0, 13, 28, 88, 112, 148, 174, 216];
 
@@ -37,7 +37,13 @@
     var p = s.players[s.turn], left = 3 - s.visit.darts.length, out = s.cfg.out, best = 'T20', top = -1;
     if (!p.open) return p.score % 2 ? 'D20' : 'D16';
     var way = E.checkout(p.score, left, out);
-    if (way) return way[0];
+    if (way) {
+      /* Mit Pfeilen in Reserve ist ein Doppel leichter als das Bull */
+      if (p.score === 50 && left > 1 && out !== 'single') return 'S18';
+      /* Bei Single Out ist das große Feld leichter als der Doppelring */
+      if (out === 'single' && left > 1 && way[0].charAt(0) === 'D' && way[0] !== 'D25') return 'S' + way[0].slice(1);
+      return way[0];
+    }
     /* Kein Finish mehr in dieser Aufnahme: möglichst viel werfen, aber einen Rest stehen lassen, der ausgeht */
     for (var n = 20; n >= 1; n--) ['T', 'S'].forEach(function (m) {
       var v = E.parseDart(m + n).v, rest = p.score - v;
@@ -49,9 +55,11 @@
   }
   function aimCricket(s) {
     var p = s.players[s.turn], cut = s.cfg.variant === 'cutthroat', others = s.players.filter(function (o) { return o !== p; });
-    var behind = others.some(function (o) { return cut ? o.score < p.score : o.score > p.score; });
+    /* Wer führt? Beim Cut-Throat der mit den wenigsten Punkten. Nur wo der Führende noch offen ist, holt man ihn dort ein. */
+    var lead = others.slice().sort(function (a, b) { return cut ? a.score - b.score : b.score - a.score; })[0];
+    var behind = !!lead && (cut ? lead.score < p.score : lead.score > p.score);
     var open = E.CRICKET.filter(function (n) { return p.marks[n] < 3; });
-    var pays = E.CRICKET.filter(function (n) { return p.marks[n] === 3 && others.some(function (o) { return o.marks[n] < 3; }); });
+    var pays = E.CRICKET.filter(function (n) { return p.marks[n] === 3 && (cut && behind ? [lead] : others).some(function (o) { return o.marks[n] < 3; }); });
     var n = (behind || !open.length) && pays.length ? pays[0] : open.length ? open[0] : 20;
     return n === 25 ? 'D25' : 'T' + n;
   }
