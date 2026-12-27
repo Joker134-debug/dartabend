@@ -4,7 +4,7 @@
 <meta name="claude:search" content="Dart-Zähler für mehrere Spieler an einem Gerät: 301, 501, 701 und Cricket mit Legs und Sätzen, Average, Doppelquote, Checkout-Vorschlägen und Statistik. Eingabe als Summe, über Tasten oder direkt auf der gezeichneten Dartscheibe. Darts scoreboard, scorer, counter.">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <meta name="color-scheme" content="light dark">
-<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'sha256-V6DhvgpnuqeRPk+J63lK2gTDf3GE+bx/myJAVFpSfNg=' 'sha256-aqlsy+Yfg4fDBmuV4O9Hn9x5qeJcx4rRNjM0TFFZrCc=' 'sha256-slstG7/2MPENdzSEG67apmwf4xzonTdoI5QQpNUgROs=' 'sha256-OTOIQuZw3pKdBf9KGSl5kUyENbNGraJm5NeLnhp2YRk=' 'sha256-hy/rbPUNRK94adKgupassr7nOMBAw8L2Iz8tNhwdHk4=' 'sha256-12pe19+X1cWDvyPncmBtfDJAeSqsJrjMMEaiQcWATjI='; style-src 'unsafe-inline'; img-src 'self' data:; font-src data:; connect-src 'self' https://0.peerjs.com wss://0.peerjs.com; manifest-src 'self'; worker-src 'self'; base-uri 'none'; form-action 'none'"><meta name="referrer" content="no-referrer">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'sha256-V6DhvgpnuqeRPk+J63lK2gTDf3GE+bx/myJAVFpSfNg=' 'sha256-aqlsy+Yfg4fDBmuV4O9Hn9x5qeJcx4rRNjM0TFFZrCc=' 'sha256-rmkNkv41Ki7LdJH6DfFSXbjC/RiiHtIDPDW+7Qp/E58=' 'sha256-aTGyGW/LkjBo9kl6q0LVvk9FNkGTFNwQnlWCjBWD9AE=' 'sha256-hy/rbPUNRK94adKgupassr7nOMBAw8L2Iz8tNhwdHk4=' 'sha256-oQ2Z8Cy75zQ9DmZl9BD+gVU64loljgYPP9uYLKpV6bc='; style-src 'unsafe-inline'; img-src 'self' data:; font-src data:; connect-src 'self' https://0.peerjs.com wss://0.peerjs.com; manifest-src 'self'; worker-src 'self'; base-uri 'none'; form-action 'none'"><meta name="referrer" content="no-referrer">
 <link rel="manifest" href="manifest.webmanifest"><link rel="icon" href="icon-192.png"><link rel="apple-touch-icon" href="icon-180.png">
 <meta name="apple-mobile-web-app-capable" content="yes"><meta name="apple-mobile-web-app-title" content="Dartabend"><meta name="theme-color" media="(prefers-color-scheme: light)" content="#eef0f6"><meta name="theme-color" media="(prefers-color-scheme: dark)" content="#0b0b10"><meta name="apple-mobile-web-app-status-bar-style" content="default">
 <style>
@@ -831,7 +831,7 @@ textarea{width:100%;height:170px;border:0;border-radius:20px;background:var(--fi
     return added;
   }
 
-  root.Store = { load: load, save: save, uid: uid, cleanName: cleanName, cleanPlayers: cleanPlayers, cleanCfg: cleanCfg, goodId: goodId, goodToken: goodToken, exportText: exportText, importText: importText };
+  root.Store = { load: load, save: save, uid: uid, cleanName: cleanName, cleanPlayers: cleanPlayers, cleanCfg: cleanCfg, goodId: goodId, cleanTime: cleanTime, goodToken: goodToken, exportText: exportText, importText: importText };
 })(typeof self !== 'undefined' ? self : this);
 </script>
 <script>
@@ -849,7 +849,7 @@ textarea{width:100%;height:170px;border:0;border-radius:20px;background:var(--fi
 
   var ABC = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789', PREFIX = 'dartabend-1-';
   var MAX_IN = 4096, MAX_GAME = 200000, MAX_EVENTS = 4000, MAX_PLAYERS = 8;
-  var PING = 4000, DEAD = 13000, HELLO = 10000, RATE = 20;
+  var PING = 4000, DEAD = 13000, HELLO = 3000, RATE = 20, HELLOS = 10, SILENT = 16;
   var EVENT = /^(M|[SDT]\d{1,2}|#\d{1,3}(\/[123]\/[0-3])?)$/;
 
   /* ---------- Prüfungen: Alles, was von außen kommt, wird neu aufgebaut statt übernommen ---------- */
@@ -872,7 +872,7 @@ textarea{width:100%;height:170px;border:0;border-radius:20px;background:var(--fi
     var cfg = cleanCfg(g.cfg);
     if (!cfg || !g.events.every(function (e) { return typeof e === 'string' && EVENT.test(e); })) return null;
     try { E.replay(cfg, g.events); } catch (e) { return null; }
-    return { id: g.id, at: +g.at || 0, cfg: cfg, events: g.events.slice() };
+    return { id: g.id, at: S.cleanTime(g.at), cfg: cfg, events: g.events.slice() };
   }
   function parse(text, max) {
     if (typeof text !== 'string' || text.length > max) return null;
@@ -888,13 +888,17 @@ textarea{width:100%;height:170px;border:0;border-radius:20px;background:var(--fi
     var s = E.replay(game.cfg, game.events);
     return s.winner >= 0 ? null : s.players[s.turn].id;
   }
+  /* Ist b die Fortsetzung des Spiels a, das hier schon lief? */
+  function continues(a, b) {
+    return !!a && !!b && a.id === b.id && JSON.stringify(cleanCfg(a.cfg)) === JSON.stringify(cleanCfg(b.cfg)) && a.events.every(function (e, i) { return e === b.events[i]; });
+  }
   function has(players, id) { return players.some(function (p) { return p.id === id; }); }
 
   /* ---------- Raum des Gastgebers, unabhängig vom Übertragungsweg ----------
      o: { me, members, setup(), game(), prev(), play(ev), undo(), change() } */
   function hostRoom(o) {
     var members = (o.members || []).map(function (m) { return { token: m.token, players: m.players, link: null }; });
-    var links = [], order = [];
+    var links = [], order = [], banned = Object.create(null), rates = Object.create(null), hellos = { since: 0, count: 0 };
 
     function everyone() {
       var all = o.me.slice();
@@ -924,9 +928,23 @@ textarea{width:100%;height:170px;border:0;border-radius:20px;background:var(--fi
     }
     function refuse(link, why) { link.send(JSON.stringify({ t: 'no', why: why })); setTimeout(link.close, 500); }
 
+    function many(r, max) {
+      var now = Date.now();
+      if (now - r.since > 1000) { r.since = now; r.count = 0; }
+      return ++r.count > max;
+    }
+    /* Schickt den ganzen Stand zurück, je Gast höchstens einmal pro Sekunde */
+    function correct(m) {
+      if (m.timer) return;
+      m.timer = setTimeout(function () { m.timer = 0; m.sent = Date.now(); if (m.link) m.link.send(JSON.stringify(message())); }, Math.max(0, 1000 - (Date.now() - (m.sent || 0))));
+    }
+
     function hello(link, m) {
       var players = S.cleanPlayers(m.players), g = o.game();
       if (!S.goodToken(m.token) || !players) return refuse(link, 'bad');
+      if (banned[m.token]) return refuse(link, 'out');
+      /* Gezählt wird je Schlüssel, damit Neuverbinden die Grenze nicht zurücksetzt */
+      if (many(rates[m.token] = rates[m.token] || { since: 0, count: 0 }, RATE)) return link.close();
       var old = members.filter(function (x) { return x.token === m.token; })[0];
       if (g && !old) return refuse(link, 'running');
       if (!g) {
@@ -949,8 +967,7 @@ textarea{width:100%;height:170px;border:0;border-radius:20px;background:var(--fi
 
     function receive(link, text) {
       var now = Date.now();
-      if (now - link.since > 1000) { link.since = now; link.count = 0; }
-      if (++link.count > RATE) return link.close();
+      if (link.member ? many(rates[link.member.token], RATE) : many(link, RATE) || many(hellos, HELLOS)) return link.close();
       var m = parse(text, MAX_IN), g = o.game();
       if (!m) return link.close();
       link.seen = now;
@@ -966,7 +983,7 @@ textarea{width:100%;height:170px;border:0;border-radius:20px;background:var(--fi
         if (ok) { try { E.replay(g.cfg, g.events.concat(m.ev)); } catch (e) { ok = false; } }
         if (ok) return o.play(m.ev);
       } else if (ok && has(link.member.players, lastBy(g))) return o.undo();
-      link.send(JSON.stringify(message()));
+      correct(link.member);
     }
 
     function drop(link) {
@@ -981,14 +998,24 @@ textarea{width:100%;height:170px;border:0;border-radius:20px;background:var(--fi
     return {
       /* wire: { send(text), close() }. Liefert { receive(text), closed() }. */
       connect: function (wire) {
-        if (links.length >= 2 * MAX_PLAYERS) { wire.close(); return null; }
+        /* Wer sich nicht vorstellt, macht Platz für den Nächsten */
+        var silent = links.filter(function (l) { return !l.member; });
+        if (silent.length >= SILENT) silent[0].close();
         var link = { send: wire.send, close: wire.close, member: null, seen: Date.now(), since: 0, count: 0 };
         links.push(link);
         return { receive: function (t) { receive(link, t); }, closed: function () { drop(link); } };
       },
       tick: function () {
         var now = Date.now();
+        Object.keys(rates).forEach(function (t) { if (now - rates[t].since > 5000 && !members.some(function (m) { return m.token === t; })) delete rates[t]; });
         links.slice().forEach(function (l) { if (now - l.seen > (l.member ? DEAD : HELLO)) l.close(); });
+      },
+      kick: function (id) {
+        members.filter(function (m) { return has(m.players, id); }).forEach(function (m) {
+          var l = m.link;
+          banned[m.token] = true;
+          if (l) { refuse(l, 'out'); drop(l); }
+        });
       },
       shuffle: function () {
         for (var i = order.length - 1; i > 0; i--) { var j = Math.floor(Math.random() * (i + 1)), t = order[i]; order[i] = order[j]; order[j] = t; }
@@ -1014,7 +1041,7 @@ textarea{width:100%;height:170px;border:0;border-radius:20px;background:var(--fi
   /* o wie bei hostRoom, dazu code und secret */
   function host(o) {
     var room = hostRoom(o), peer = null, timer = 0, open = 0, done = false, tries = 0;
-    var self = { role: 'host', code: o.code, online: false, players: room.players, off: room.off, publish: room.publish, shuffle: room.shuffle, saved: room.saved };
+    var self = { role: 'host', code: o.code, online: false, players: room.players, off: room.off, publish: room.publish, shuffle: room.shuffle, kick: room.kick, saved: room.saved };
 
     function status(on) { if (self.online !== on) { self.online = on; o.change(); } }
     function again() {
@@ -1045,7 +1072,7 @@ textarea{width:100%;height:170px;border:0;border-radius:20px;background:var(--fi
         conn.on('close', gone); conn.on('error', gone);
       });
     }
-    var beat = setInterval(room.tick, PING);
+    var beat = setInterval(room.tick, 1000);
     start();
     self.wake = function () { if (!self.online || !peer || peer.disconnected || peer.destroyed) { tries = 0; clearTimeout(timer); start(); } };
     self.close = function (final) {
@@ -1099,9 +1126,11 @@ textarea{width:100%;height:170px;border:0;border-radius:20px;background:var(--fi
       if (m.t === 'bye') return finish(o.ended);
       if (m.t !== 'lobby' && m.t !== 'game') return;
       self.online = true; self.problem = null; tries = 0;
-      if (m.t === 'lobby') { var cfg = cleanCfg(m.cfg); return cfg ? o.lobby(cfg) : finish(o.refused, 'bad'); }
+      /* Nur Spiele, in denen die eigenen Spieler vorkommen */
+      var mine = function (c) { return o.me.every(function (p) { return has(c.players, p.id); }); };
+      if (m.t === 'lobby') { var cfg = cleanCfg(m.cfg); return cfg && mine(cfg) ? o.lobby(cfg) : finish(o.refused, 'bad'); }
       var g = cleanGame(m);
-      if (!g) return finish(o.refused, 'bad');
+      if (!g || !mine(g.cfg)) return finish(o.refused, 'bad');
       off = Array.isArray(m.off) ? m.off.filter(function (id) { return has(g.cfg.players, id); }) : [];
       o.game(g, m.prev ? cleanGame(m.prev) : null);
     }
@@ -1125,7 +1154,7 @@ textarea{width:100%;height:170px;border:0;border-radius:20px;background:var(--fi
 
   var api = { available: function () { return !!(root.Peer && root.RTCPeerConnection && root.crypto); },
     newCode: function () { return random(8); }, newToken: function () { return random(24); }, cleanCode: cleanCode,
-    cleanCfg: cleanCfg, cleanGame: cleanGame, lastBy: lastBy, turnOf: turnOf, hostRoom: hostRoom, host: host, join: join };
+    cleanCfg: cleanCfg, cleanGame: cleanGame, lastBy: lastBy, turnOf: turnOf, continues: continues, hostRoom: hostRoom, host: host, join: join };
   if (typeof module !== 'undefined' && module.exports) module.exports = api;
   else root.Net = api;
 })(typeof self !== 'undefined' ? self : globalThis);
@@ -1339,7 +1368,7 @@ textarea{width:100%;height:170px;border:0;border-radius:20px;background:var(--fi
 
   /* ---------- Online ---------- */
   var PAGE = 'https://joker134-debug.github.io/dartabend/';
-  var REFUSED = { running: 'In diesem Raum läuft schon ein Spiel.', full: 'Der Raum ist voll. Es passen höchstens acht Spieler hinein.',
+  var REFUSED = { out: 'Du wurdest aus diesem Raum entfernt.', running: 'In diesem Raum läuft schon ein Spiel.', full: 'Der Raum ist voll. Es passen höchstens acht Spieler hinein.',
     twice: 'Einer der gewählten Spieler ist in diesem Raum schon dabei. Wähle, wer wirklich an diesem Gerät wirft.',
     bad: 'Die Geräte verstehen sich nicht. Lade die App auf beiden Geräten neu, damit beide dieselbe Fassung haben.' };
   var PROBLEM = { closed: 'Unter diesem Code ist gerade kein Raum offen. Wer eröffnet hat, muss die App offen lassen. Ich versuche es weiter.',
@@ -1382,7 +1411,7 @@ textarea{width:100%;height:170px;border:0;border-radius:20px;background:var(--fi
     return h + '<h1>' + (host ? 'Dein Raum' : 'Raum ' + code(room.code)) + '</h1>' +
       (host ? '<div class="code glass" aria-label="Code">' + code(room.code) + '</div>' + btn('share', '', 'Einladung verschicken', 'big') : '') +
       (room.online ? '' : '<p class="warn" role="status">' + esc((!host && PROBLEM[room.problem]) || 'Verbinde …') + '</p>') +
-      (list.length ? '<h2>Reihenfolge</h2><div class="list">' + list.map(function (p) { return '<div class="cell">' + avatar(p) + '<span class="txt pad-l">' + esc(p.name) + '</span></div>'; }).join('') + '</div>' : '') +
+      (list.length ? '<h2>Reihenfolge</h2><div class="list">' + list.map(function (p) { return '<div class="cell">' + avatar(p) + '<span class="txt pad-l">' + esc(p.name) + '</span>' + (host && !room.info.me.some(function (q) { return q.id === p.id; }) ? btn('kick', p.id, 'Entfernen', 'link', ' aria-label="' + esc(p.name) + ' entfernen"') : '') + '</div>'; }).join('') + '</div>' : '') +
       (host ? '<div class="chips">' + btn('netshuffle', '', ic('shuffle') + 'Auslosen', '', list.length > 1 ? '' : ' disabled') + '</div><p class="foot">' + esc(cfgText(db.setup)) + '</p><div class="go">' +
         btn('netstart', '', full ? 'Spiel starten' : 'Warte auf Mitspieler', 'primary big', full ? '' : ' disabled') + '</div>'
         : ui.lobby ? '<p class="foot">' + esc(cfgText(ui.lobby)) + '. Es geht los, sobald der Raum gestartet wird.</p>' : '') +
@@ -1413,7 +1442,7 @@ textarea{width:100%;height:170px;border:0;border-radius:20px;background:var(--fi
     room = N.join({ code: info.code, token: info.secret, me: info.me, change: function () { ui.sent = false; refresh(); },
       lobby: function (cfg) { ui.lobby = cfg; refresh(); },
       game: function (g, prev) { receive(g, prev, info); },
-      refused: function (why) { drop(REFUSED[why] || REFUSED.bad); },
+      refused: function (why) { drop(REFUSED.hasOwnProperty(why) ? REFUSED[why] : REFUSED.bad); },
       ended: function () { drop('Der Raum wurde geschlossen.'); } });
   }
   /* Der Raum ist zu: Ein fertiges Spiel bleibt stehen, ein laufendes kann nicht weitergehen */
@@ -1425,7 +1454,8 @@ textarea{width:100%;height:170px;border:0;border-radius:20px;background:var(--fi
   }
   function receive(g, prev, info) {
     var old = db.current, n = g.events.length;
-    if (prev) record(prev, true);
+    /* Das vorige Spiel zählt nur, wenn es hier wirklich lief. Kein Dartspiel dauert unter 20 Sekunden. */
+    if (prev && N.continues(old, prev) && Date.now() - (ui.recorded || 0) > 20000 && record(prev, true)) ui.recorded = Date.now();
     ui.sent = false;
     if (old && old.id === g.id && n === old.events.length + 1 && old.events.every(function (e, i) { return e === g.events[i]; })) {
       closeAsk(); commit(g.events[n - 1]);
@@ -1778,9 +1808,9 @@ textarea{width:100%;height:170px;border:0;border-radius:20px;background:var(--fi
   /* Schreibt ein fertiges Spiel in die Statistik. Online-Mitspieler werden wie beim Einfügen von Daten
      über Kennung oder Namen zugeordnet und sonst neu angelegt. */
   function record(g, foreign) {
-    if (db.history.some(function (m) { return m.id === g.id; })) return;
+    if (db.history.some(function (m) { return m.id === g.id; })) return false;
     var s = E.replay(g.cfg, g.events), cfg = g.cfg;
-    if (s.winner < 0) return;
+    if (s.winner < 0) return false;
     if (foreign) {
       var used = [];
       cfg = Object.assign({}, cfg, { players: cfg.players.map(function (p) {
@@ -1793,6 +1823,7 @@ textarea{width:100%;height:170px;border:0;border-radius:20px;background:var(--fi
     }
     db.history.push({ id: g.id, at: g.at, cfg: cfg, events: g.events, winner: s.winner, stats: s.players.map(function (p) { return p.st; }) });
     save();
+    return true;
   }
   function archive() {
     record(db.current, !!net());
@@ -1833,6 +1864,7 @@ textarea{width:100%;height:170px;border:0;border-radius:20px;background:var(--fi
       room.info.members = room.saved();
       begin(cfg, room.info); room.publish();
     },
+    kick: function (id) { room.kick(id); },
     netshuffle: function () { room.shuffle(); },
     leave: function () { leave(); },
     share: function () {

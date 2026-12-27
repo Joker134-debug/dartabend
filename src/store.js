@@ -149,5 +149,5 @@
     return added;
   }
 
-  root.Store = { load: load, save: save, uid: uid, cleanName: cleanName, cleanPlayers: cleanPlayers, cleanCfg: cleanCfg, goodId: goodId, goodToken: goodToken, exportText: exportText, importText: importText };
+  root.Store = { load: load, save: save, uid: uid, cleanName: cleanName, cleanPlayers: cleanPlayers, cleanCfg: cleanCfg, goodId: goodId, cleanTime: cleanTime, goodToken: goodToken, exportText: exportText, importText: importText };
 })(typeof self !== 'undefined' ? self : this);
