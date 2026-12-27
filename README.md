@@ -1,4 +1,4 @@
-# Dartabend (Arbeitstitel)
+# Dartabend
 
 Dart-Zähler für Laptop, iPad (ab iPadOS 15) und iPhone. Eine Web-App ohne Framework. Einzige mitgelieferte Bibliothek ist PeerJS für das Online-Spiel (`src/vendor/`, MIT).
 

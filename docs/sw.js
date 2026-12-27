@@ -1,7 +1,7 @@
 /* Offline-Betrieb: erst Netz versuchen (für Updates), sonst die gespeicherte Fassung.
    Bei schlechtem Empfang wartet niemand länger als WAIT, die neue Fassung kommt dann beim nächsten Start. */
 var WAIT = 3000;
-var CACHE = 'dart-d978bdcceb';
+var CACHE = 'dart-a3a23742b4';
 /* Die Ansagen sind groß und ändern sich selten: eigener Speicher, geladen erst bei eingeschalteter Ansage */
 var VOICE = 'ansage-e8e0fdcaed.bin', VOICE_CACHE = 'ansage-' + VOICE;
 var FILES = ['./', 'manifest.webmanifest', 'icon-180.png', 'icon-192.png', 'icon-512.png'];

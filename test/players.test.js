@@ -12,7 +12,7 @@ const pack = (players, history) => JSON.stringify({ app: 'dart', v: 1, players, 
 
 test('Ähnliche Namen', () => {
   const { similar } = app();
-  for (const [x, y] of [['Flo', 'Florian'], ['FLO', 'flo'], ['Flo F.', 'Florian Fredrich'], ['Flo 2', 'Flo'], ['Jürgen', 'Jurgen'], ['Florian', 'Florain'], ['Steffen', 'Stefen'], ['Max', 'Max M.']]) a.ok(similar(x, y), x + '/' + y);
+  for (const [x, y] of [['Flo', 'Florian'], ['FLO', 'flo'], ['Flo F.', 'Florian Fischer'], ['Flo 2', 'Flo'], ['Jürgen', 'Jurgen'], ['Florian', 'Florain'], ['Steffen', 'Stefen'], ['Max', 'Max M.']]) a.ok(similar(x, y), x + '/' + y);
   for (const [x, y] of [['Max M.', 'Max B.'], ['Anna', 'Ben'], ['Jo', 'Jonas'], ['Tim', 'Tom'], ['Lena', 'Lea'], ['🎯', 'Flo']]) a.ok(!similar(x, y), x + '/' + y);
 });
 test('Zusammenführen ist umkehrbar und verträgt Ketten', () => {
