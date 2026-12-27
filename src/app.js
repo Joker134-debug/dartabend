@@ -43,15 +43,18 @@
       (at < 0 ? '' : '<i class="thumb" style="width:calc((100% - 6px)/' + options.length + ');left:calc(3px + (100% - 6px)/' + options.length + '*' + at + ')"></i>') + h + '</div>';
   }
   function save() { saveFailed = !S.save(db); }
-  function byId(id) { return db.players.filter(function (p) { return p.id === id; })[0]; }
+  /* Zusammengeführte Spieler führen immer zu dem, für den sie zählen */
+  function byId(id) { return S.rootOf(db.players, id); }
+  function visible() { return db.players.filter(function (p) { return !p.hidden && !p.into; }); }
   function nameOf(p) { var x = byId(p.id); return x ? x.name : p.name; }
 
   /* Jeder Spieler hat eine feste Farbe: hell für Flächen, dunkel für den Verlauf */
   var COLORS = [['10,125,255', '0,74,200'], ['255,55,95', '196,12,60'], ['32,166,84', '8,108,52'], ['255,122,20', '196,72,0'],
     ['168,80,240', '110,32,186'], ['14,154,178', '4,96,120'], ['104,98,245', '62,52,200'], ['196,142,0', '136,92,0']];
   function colorOf(id) {
+    id = S.rootId(db.players, id);
     function at(ps) { return ps.map(function (p) { return p.id; }).indexOf(id); }
-    var i = at(db.players), guests = state ? state.players : ui.lobby ? ui.lobby.players : room && room.players ? room.players() : [];
+    var i = at(db.players.filter(function (p) { return !p.into; })), guests = state ? state.players : ui.lobby ? ui.lobby.players : room && room.players ? room.players() : [];
     return COLORS[(i >= 0 ? i : db.players.length + Math.max(0, at(guests))) % COLORS.length];
   }
   function tint(id) { var c = colorOf(id); return '--a:' + c[0] + ';--b:' + c[1]; }
@@ -116,7 +119,7 @@
       btn('inc', k, ic('plus'), '', ' aria-label="' + (k === 'legs' ? 'Legs' : 'Sätze') + ' mehr"' + (v >= 15 ? ' disabled' : '')) + '</div></div>';
   }
   function people() {
-    return '<div class="people">' + db.players.filter(function (p) { return !p.hidden; }).map(function (p) {
+    return '<div class="people">' + visible().map(function (p) {
       var i = db.picked.indexOf(p.id);
       return btn('pick', p.id, avatar(p) + (i >= 0 ? '<i>' + (i + 1) + '</i>' : '') + '<span>' + esc(p.name) + '</span>', 'person' + (i >= 0 ? ' on' : ''), ' style="' + tint(p.id) + '" aria-pressed="' + (i >= 0) + '"');
     }).join('') + btn('add', '', '<span class="avatar">' + ic('plus') + '</span><span>Neu</span>', 'person new', ' aria-label="Spieler hinzufügen"') + '</div>';
@@ -149,7 +152,7 @@
     return '<main class="page narrow"><h1>Einstellungen</h1><h2>Darstellung</h2>' + seg('theme', db.settings.theme, [['auto', 'Automatisch'], ['light', 'Hell'], ['dark', 'Dunkel']], 'Darstellung') +
       '<h2>Im Spiel</h2><div class="list">' + sw('voice', 'Punkte ansagen') + sw('askDoubles', 'Nach Pfeilen auf Doppel fragen') + '</div><p class="foot">Die Frage nach den Doppelpfeilen kommt nur bei Eingabe als Summe und macht die Doppelquote genau.</p>' +
       '<h2>Daten</h2><div class="list">' + btn('export', '', '<span>Daten kopieren</span>' + ic('next'), 'cell') + btn('import', '', '<span>Daten einfügen</span>' + ic('next'), 'cell') + '</div>' +
-      '<p class="foot">Alles liegt nur auf diesem Gerät. So kommt es auf ein anderes: hier kopieren, dort einfügen. Gleiche Namen werden zusammengeführt.</p></main>' + tabs();
+      '<p class="foot">Alles liegt nur auf diesem Gerät. So kommt es auf ein anderes: hier kopieren, dort einfügen. Gleiche Namen gelten als dieselbe Person.</p></main>' + tabs();
   }
 
   /* ---------- Online ---------- */
@@ -382,7 +385,7 @@
     db.history.forEach(function (m) {
       if (m.cfg.game !== g) return;
       m.cfg.players.forEach(function (p, i) {
-        if (p.id !== id) return;
+        if (S.rootId(db.players, p.id) !== id) return;
         t = E.mergeStats(t, m.stats[i]);
         line.push(E.avg(m.stats[i].pts, m.stats[i].darts));
         if (m.cfg.players.length > 1) { games++; if (m.winner === i) wins++; }
@@ -393,7 +396,7 @@
   function stats() {
     if (ui.detail) return detail();
     if (ui.player) return playerPage();
-    var ps = db.players.filter(function (p) { return !p.hidden; });
+    var ps = visible();
     var rows = ps.map(function (p) { return { p: p, x: totals(p.id, 'x01'), c: totals(p.id, 'cricket') }; });
     rows.sort(function (a, b) { return E.avg(b.x.t.pts, b.x.t.darts) - E.avg(a.x.t.pts, a.x.t.darts); });
     return '<main class="page narrow"><h1>Statistik</h1>' +
@@ -401,7 +404,7 @@
         var g = r.x.games + r.c.games;
         return btn('player', r.p.id, avatar(r.p) + '<span class="txt"><b>' + esc(r.p.name) + '</b><small>' + (r.x.wins + r.c.wins) + ' von ' + g + (g === 1 ? ' Spiel' : ' Spielen') + ' gewonnen</small></span><span class="fig"><b>' +
           (r.x.t.darts ? dec(E.avg(r.x.t.pts, r.x.t.darts)) : '–') + '</b><small>Average</small></span>' + ic('next'), 'cell');
-      }).join('') + '</div>' : '<p class="foot">Noch keine Spieler angelegt.</p>') +
+      }).join('') + '</div>' + (rows.length > 1 ? '<p class="foot">Steht jemand doppelt drin? Tippe den Doppelgänger an und führe ihn zusammen.</p>' : '') : '<p class="foot">Noch keine Spieler angelegt.</p>') +
       '<h2>Letzte Spiele</h2>' + (db.history.length ? '<div class="list">' + db.history.slice(-50).reverse().map(function (m) {
         var res = m.cfg.players.map(function (p, i) { return (i === m.winner ? '<b>' : '') + esc(nameOf(p)) + ' ' + (m.cfg.sets > 1 ? m.stats[i].sets : m.stats[i].legs) + (i === m.winner ? '</b>' : ''); }).join(' · ');
         return btn('detail', m.id, '<span class="txt"><span>' + res + '</span><small>' + new Date(m.at).toLocaleDateString('de-DE') + ', ' + esc(cfgText(m.cfg)) + '</small></span>' + ic('next'), 'cell');
@@ -421,8 +424,30 @@
       '<div class="tiles">' + tile('Average', t.darts ? dec(E.avg(t.pts, t.darts)) : '–') + tile('Doppelquote', pct(t.coH, t.coA)) + tile('180er', t.b180) + tile('Höchstes Finish', t.hf || '–') + '</div>' +
       (line.length > 1 ? '<h2>Average der letzten Spiele</h2><div class="list form" style="' + tint(p.id) + '">' + line.map(function (a) { return '<span><b>' + dec(a, 0) + '</b><i style="height:' + Math.round(100 * a / top) + '%"></i></span>'; }).join('') + '</div>' : '') +
       '<h2>X01</h2>' + statTable('x01', [], [t]) + (c.t.darts ? '<h2>Cricket</h2>' + statTable('cricket', [], [c.t]) : '') +
-      '<h2>Name</h2><form class="rename field"><input id="rename" name="n" maxlength="20" value="' + esc(p.name) + '" aria-label="Name"><button>Umbenennen</button></form>' +
+      '<h2>Name</h2><form class="rename field"><input id="rename" name="n" maxlength="20" value="' + esc(p.name) + '" aria-label="Name"><button>Umbenennen</button></form>' + twins(p) +
       '<div class="list">' + btn('hide', p.id, 'Spieler entfernen', 'cell danger') + '</div></main>' + tabs();
+  }
+
+  /* Doppelgänger: wer für diesen Spieler mitzählt und wer noch dazukommen kann */
+  function twins(p) {
+    var mine = db.players.filter(function (q) { return q.into && byId(q.id) === p; });
+    return '<h2>Doppelt angelegt?</h2><div class="list">' + mine.map(function (q) {
+      return '<div class="cell"><span>Zählt mit: ' + esc(q.name) + '</span>' + btn('unmerge', q.id, 'Trennen', 'link', ' aria-label="' + esc(q.name) + ' trennen"') + '</div>';
+    }).join('') + btn('twin', p.id, '<span>Ist dieselbe Person wie …</span>' + ic('next'), 'cell') + '</div>';
+  }
+  /* Fragt bei ähnlichen Namen nach, statt zu raten */
+  function askTwin(name, hit, yes, no) {
+    var same = name.toLowerCase() === hit.name.toLowerCase();
+    ask('Ist das derselbe Mensch?', [['Ja, dieselbe Person', yes, 'primary'], ['Nein, jemand anderes', no]],
+      { text: same ? 'Es gibt schon einen Spieler namens ' + hit.name + '.' : name + ' klingt wie ' + hit.name + ' aus deiner Liste.', must: true });
+  }
+  /* Neue Mitspieler aus Online-Spielen, die jemandem auf der Liste ähneln */
+  function checkNew() {
+    if (ui.modal || !ui.unsure || !ui.unsure.length) return;
+    var p = S.rootOf(db.players, ui.unsure[0]), hit = p && S.lookalike(db, p.name, p.id);
+    ui.unsure.shift();
+    if (!hit) return checkNew();
+    askTwin(p.name, hit, function () { S.merge(db, p.id, hit.id); save(); }, function () { p.name = S.freeName(db, p.name, p.id); save(); });
   }
 
   /* ---------- Dialog ---------- */
@@ -506,6 +531,7 @@
   function render() {
     roll++;
     var f = document.activeElement, key = f && f.dataset && f.dataset.a ? '[data-a="' + f.dataset.a + '"][data-v="' + f.dataset.v + '"]' : null;
+    if (ui.view !== 'game') checkNew();
     theme(); ambient();
     var y = ui.view === 'game' ? 0 : (el.querySelector('.people') || {}).scrollLeft;
     el.innerHTML = (ui.view === 'game' && state ? game() : ui.view === 'stats' ? stats() : ui.view === 'settings' ? settings() : ui.view === 'online' ? online() : home()) + modal();
@@ -591,21 +617,16 @@
     state = E.replay(cfg, []);
     ui.view = 'game'; ui.num = ''; ui.msg = ''; ui.toast = null; ui.hits = []; save(); wake();
   }
-  /* Schreibt ein fertiges Spiel in die Statistik. Online-Mitspieler werden wie beim Einfügen von Daten
-     über Kennung oder Namen zugeordnet und sonst neu angelegt. */
+  /* Schreibt ein fertiges Spiel in die Statistik. Online-Mitspieler werden über ihre
+     Kennung zugeordnet und sonst neu angelegt. Bei ähnlichen Namen fragt die App danach, wer es ist. */
   function record(g, foreign) {
     if (db.history.some(function (m) { return m.id === g.id; })) return false;
     var s = E.replay(g.cfg, g.events), cfg = g.cfg;
     if (s.winner < 0) return false;
     if (foreign) {
-      var used = [];
-      cfg = Object.assign({}, cfg, { players: cfg.players.map(function (p) {
-        var free = db.players.filter(function (q) { return used.indexOf(q.id) < 0; });
-        var hit = free.filter(function (q) { return q.id === p.id; })[0] || free.filter(function (q) { return q.name.toLowerCase() === p.name.toLowerCase(); })[0];
-        if (!hit) { hit = { id: byId(p.id) ? S.uid() : p.id, name: p.name }; db.players.push(hit); }
-        used.push(hit.id);
-        return { id: hit.id, name: hit.name };
-      }) });
+      var fresh = S.addPlayers(db, cfg.players);
+      S.split(db, cfg);
+      ui.unsure = (ui.unsure || []).concat(fresh.map(function (p) { return p.id; }));
     }
     db.history.push({ id: g.id, at: g.at, cfg: cfg, events: g.events, winner: s.winner, stats: s.players.map(function (p) { return p.st; }) });
     save();
@@ -704,6 +725,16 @@
     delmatch: function (id) {
       ask('Spiel löschen?', [['Löschen', function () { db.history = db.history.filter(function (m) { return m.id !== id; }); ui.detail = null; save(); }, 'danger'], cancel()], { text: 'Es verschwindet auch aus der Statistik.' });
     },
+    twin: function (id) {
+      var p = byId(id), list = visible().filter(function (q) { return q !== p; }), free = list.filter(function (q) { return !S.met(db, id, q.id); });
+      ask('Wer ist ' + p.name + ' wirklich?', [cancel()], { text: free.length ? 'Alle Spiele von ' + p.name + ' zählen dann für diesen Spieler. Du kannst es später wieder trennen.' : 'Hier kommt niemand infrage.' + (list.length ? ' Wer schon gegen ' + p.name + ' gespielt hat, ist jemand anderes.' : ''),
+        html: free.length ? '<div class="list pick">' + free.map(function (q) { return btn('merge', q.id, avatar(q) + '<span class="txt pad-l"><b>' + esc(q.name) + '</b></span>', 'cell'); }).join('') + '</div>' : '' });
+    },
+    merge: function (id) { ui.modal = null; if (S.merge(db, ui.player, id)) { ui.player = byId(id).id; save(); window.scrollTo(0, 0); } },
+    unmerge: function (id) {
+      var p = db.players.filter(function (q) { return q.id === id; })[0];
+      delete p.into; p.hidden = false; p.name = S.freeName(db, p.name, p.id); save();
+    },
     hide: function (id) {
       ask('Spieler entfernen?', [['Entfernen', function () { byId(id).hidden = true; db.picked = db.picked.filter(function (x) { return x !== id; }); ui.player = null; save(); }, 'danger'], cancel()],
         { text: 'Alte Spiele bleiben erhalten. Wer den Namen wieder einträgt, bekommt seine Statistik zurück.' });
@@ -740,7 +771,7 @@
 
   el.addEventListener('click', function (e) {
     var b = e.target.closest('[data-a]');
-    if (!b && e.target.classList.contains('veil') && !ui.modal.row) { ui.modal = null; return render(); }
+    if (!b && e.target.classList.contains('veil') && !ui.modal.row && !ui.modal.must) { ui.modal = null; return render(); }
     if (!b || b.disabled) return;
     var svg = b.ownerSVGElement;
     if (svg && svg.getScreenCTM) {
@@ -755,17 +786,26 @@
     var name = S.cleanName(e.target.n.value);
     if (!name) return;
     if (e.target.classList.contains('join')) { joinRoom(name); return render(); }
-    var hit = db.players.filter(function (p) { return p.name.toLowerCase() === name.toLowerCase(); })[0];
+    var twin = db.players.filter(function (p) { return p.name.toLowerCase() === name.toLowerCase(); })[0], hit = twin && byId(twin.id);
     if (e.target.classList.contains('rename')) {
-      if (hit && hit.id !== ui.player) ask('Den Namen gibt es schon', [['OK', function () {}]]);
-      else byId(ui.player).name = name;
+      var me = byId(ui.player);
+      if (!hit || hit === me) me.name = name;
+      else if (S.met(db, me.id, hit.id)) ask('Den Namen gibt es schon', [['OK', function () {}]], { text: 'Die beiden haben schon gegeneinander gespielt, also braucht jeder einen eigenen Namen.' });
+      else askTwin(name, hit, function () { act.merge(hit.id); }, function () {});
       save(); return render();
     }
-    if (!hit) { hit = { id: S.uid(), name: name }; db.players.push(hit); }
-    hit.hidden = false;
-    if (db.picked.indexOf(hit.id) < 0 && db.picked.length < 8) db.picked.push(hit.id);
-    ui.added = hit.name + (db.picked.indexOf(hit.id) < 0 ? ' ist angelegt. Es spielen schon 8.' : ' ist dabei.');
-    addSheet(); save(); render();
+    var add = function (p) {
+      p.hidden = false;
+      if (db.picked.indexOf(p.id) < 0 && db.picked.length < 8) db.picked.push(p.id);
+      ui.added = p.name + (db.picked.indexOf(p.id) < 0 ? ' ist angelegt. Es spielen schon 8.' : ' ist dabei.');
+      addSheet(); save();
+    };
+    var make = function () { var p = { id: S.uid(), name: name }; db.players.push(p); return p; };
+    var like = hit || S.lookalike(db, name);
+    if (hit || !like) add(hit || make());
+    /* Der zweite Name bleibt bekannt, damit die Frage nur einmal kommt */
+    else askTwin(name, like, function () { make().into = like.id; add(like); }, function () { add(make()); });
+    render();
   });
   document.addEventListener('keydown', function (e) {
     if (ui.view !== 'game' || !state || /^(INPUT|TEXTAREA)$/.test(e.target.tagName)) return;
