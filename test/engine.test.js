@@ -55,6 +55,19 @@ test('Checkout: Wege gültig, Bogey-Zahlen ohne Weg', () => {
   a.deepEqual(E.checkout(40, 1, 'double'), ['D20']);
   a.equal(E.checkout(100, 1, 'double'), null); a.equal(E.checkout(1, 3, 'double'), null);
 });
+test('Stellweg: lässt ein gutes Doppel stehen', () => {
+  for (const [n, k, path, rest] of [[60, 1, 'S20', 40], [52, 1, 'S12', 40], [72, 1, 'T16', 24], [100, 1, 'T20', 40], [35, 1, 'S3', 32], [120, 2, 'T20 S20', 40], [169, 3, 'T20 T20 S9', 40]])
+    a.deepEqual(E.setup(n, k, 'double'), { path: path.split(' '), rest }, n + ' mit ' + k);
+  a.equal(E.setup(40, 1, 'double'), null); a.equal(E.setup(100, 2, 'double'), null); a.equal(E.setup(501, 3, 'double'), null); a.equal(E.setup(60, 0, 'double'), null);
+});
+test('Stellweg: nie überworfen, nie ein Rest ohne Finish, nur wenn kein Finish geht', () => {
+  for (const out of ['double', 'master', 'single']) for (let k = 1; k <= 3; k++) for (let n = 1; n <= 230; n++) {
+    const s = E.setup(n, k, out); if (!s) { if (n > 2 && n <= 190) a.ok(E.checkout(n, k, out), `kein Weg: ${n} mit ${k}, ${out}`); continue; }
+    a.equal(E.checkout(n, k, out), null); a.equal(s.path.length, k);
+    a.equal(s.path.reduce((q, c) => q - E.parseDart(c).v, n), s.rest); a.ok(E.checkout(s.rest, 3, out), n + ' lässt ' + s.rest);
+    if (k === 1 && n <= 98 && out === 'double') a.ok(s.rest <= 40 && s.rest % 2 === 0, n + ' lässt ' + s.rest);
+  }
+});
 test('Doppelquote', () => {
   let t = run(X({ start: 40 }), 'M S20 D10').players[0].st; a.deepEqual([t.coA, t.coH], [3, 1]);
   t = run(X({ start: 50 }), 'S10 M D20').players[0].st; a.deepEqual([t.coA, t.coH], [2, 1]);
