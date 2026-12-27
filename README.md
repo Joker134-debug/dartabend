@@ -52,5 +52,7 @@ Bauen: `node tools/build.js` (nur Node nötig). Testen: `npm i`, `npm test`, `CH
 
 ## Login und Runde
 - `src/account.js` Anmeldung und Abgleich, `src/round.js` Oberfläche dazu, `server/` der Server. Ohne Adresse in `tools/build.js` (`API`) bleibt der Login unsichtbar.
+- Links: `#runde=CODE` lädt ein, `#geraet=CODE` meldet ein weiteres Gerät an. `src/qr.js` zeichnet sie als QR-Code. In Safari auf iPhone und iPad kopiert die App die Einladung, weil die App auf dem Home-Bildschirm einen eigenen Speicher hat.
+- Den Notfall-Code sieht nur, wer die Runde leitet. Alle anderen bekommen über "Neuen Zugang geben" einen neuen Link.
 - Der Zugang liegt unter `dart.konto`, getrennt von den Spielen, und kommt nie in eine Sicherung.
 - Für Leute, die der Server kennt, gilt dessen Name und Zuordnung. Trainings und Spiele gegen Dartbots werden nicht übertragen.

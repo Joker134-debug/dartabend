@@ -5,7 +5,7 @@
                     join {code, name, id?}      Profil anlegen, mit id einen Spieler ohne Profil übernehmen
    Angemeldet:      sync {since, people, matches, gone}   Spiele und Spieler abgleichen
                     link {id?}  rename {id, name}  merge {id, into}  logout  leave
-   Nur Chef:        invite  kick {id}  wipe                                                      */
+   Nur Chef:        invite {off?}  kick {id}  wipe     (off macht alle offenen Einladungen ungültig)   */
 const MIN = 60e3, DAY = 86400e3, MAX_MEMBERS = 30;
 const MAX = { body: 1e6, people: 400, devices: 10, matches: 50000, events: 4000, batch: 50, page: 200, page_bytes: 2e6 };
 const ABC = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
@@ -134,12 +134,14 @@ export async function handle(req, env, now = Date.now()) {
   }
   if (what === 'invite') {
     chief();
-    const c = random(10), until = now + 7 * DAY;
-    await db.batch([sql("DELETE FROM codes WHERE kind = 'invite' OR until < ?", now), sql("INSERT INTO codes (code, kind, until) VALUES (?, 'invite', ?)", await hash(c), until)]);
+    if (b.off) { await sql("DELETE FROM codes WHERE kind = 'invite'").run(); return {}; }
+    /* Eine neue Einladung macht schon verschickte nicht kaputt, es bleiben aber höchstens fünf offen */
+    const c = random(8), until = now + 7 * DAY;
+    await db.batch([sql("DELETE FROM codes WHERE until < ? OR (kind = 'invite' AND code NOT IN (SELECT code FROM codes WHERE kind = 'invite' ORDER BY until DESC, rowid DESC LIMIT 4))", now), sql("INSERT INTO codes (code, kind, until) VALUES (?, 'invite', ?)", await hash(c), until)]);
     return { code: c, until };
   }
   if (what === 'link') {
-    const p = b.id === undefined || b.id === me.id ? me : (chief(), await person(b.id)), c = random(10), until = now + (p === me ? 10 * MIN : DAY);
+    const p = b.id === undefined || b.id === me.id ? me : (chief(), await person(b.id)), own = p === me, c = random(own ? 6 : 8), until = now + (own ? 10 * MIN : DAY);
     if (!p.claimed) no(409, 'person');
     await db.batch([sql("DELETE FROM codes WHERE (kind = 'device' AND person = ?) OR until < ?", p.id, now), sql("INSERT INTO codes (code, kind, person, until) VALUES (?, 'device', ?, ?)", await hash(c), p.id, until)]);
     return { code: c, until };

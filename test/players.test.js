@@ -49,3 +49,9 @@ test('Im selben Turnier und als Computer: nicht zusammenführen', () => {
   a.ok(!S.merge(d, 'flo', 'florian')); a.ok(!S.merge(d, 'bot-45', 'flo'));
   S.addPlayers(d, [{ id: 'bot-45', name: 'Computer' }]); a.equal(d.players.length, 3);
 });
+test('QR-Code für Einladungen: geprüftes Muster, zu lange Texte abgelehnt', () => {
+  const c = {}; c.self = c; vm.createContext(c); vm.runInContext(fs.readFileSync(path.join(__dirname, '../src/qr.js'), 'utf8'), c);
+  /* Die Prüfsumme gehört zu einem Bild, das ein fremder Leser (jsQR) richtig gelesen hat */
+  a.equal(require('crypto').createHash('sha256').update(JSON.stringify(c.QR.grid('https://joker134-debug.github.io/dartabend/#runde=ABCD2345'))).digest('hex'), 'fc4279f6dcf51bd12f70c19ea6251d75c0c91e953914dc72844ce7b5bc306e8e');
+  a.equal(c.QR.grid('x'.repeat(79)), null); a.equal(c.QR.svg('x'.repeat(79)), '');
+});

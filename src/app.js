@@ -155,7 +155,7 @@
     return '<main class="page home"><div class="hero">' + window.Board.svg(false) + '</div><div class="setup"><h1>Neues Spiel</h1><div class="chips extra">' + btn('tour', '', ic('trophy') + (db.tour ? 'Turnier fortsetzen' : 'Turnier'), 'glass', ' aria-label="' + (db.tour ? 'Turnier fortsetzen' : 'Turnier, jeder gegen jeden') + '"') +
       (N.available() ? btn('view', 'online', ic('globe') + 'Online', 'glass', ' aria-label="Online gegen Freunde"') : '') + '</div>' +
       (cur ? btn('resume', '', '<span class="avatars">' + cur.cfg.players.slice(0, 4).map(avatar).join('') + '</span><span class="txt"><b>Weiterspielen</b><small>' + esc(cur.cfg.players.map(nameOf).join(' gegen ')) + '</small></span>' + ic('next'), 'resume glass') : '') +
-      '<h2>Spieler</h2>' + people() + order(n) +
+      R.home() + '<h2>Spieler</h2>' + people() + order(n) +
       '<h2>Spiel</h2>' + rules() +
       '<div class="go">' + btn('start', '', n ? 'Spiel starten' : 'Erst Spieler auswählen', 'primary big', n ? '' : ' disabled') + '</div>' +
       (saveFailed ? '<p class="warn">Dieser Browser speichert nichts. Nach dem Schließen sind Namen und Statistik weg.</p>' : '') + '</div></main>' + tabs();
