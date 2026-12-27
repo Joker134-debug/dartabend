@@ -228,7 +228,7 @@
     room = N.join({ code: info.code, token: info.secret, me: info.me, change: function () { ui.sent = false; refresh(); },
       lobby: function (cfg) { ui.lobby = cfg; refresh(); },
       game: function (g, prev) { receive(g, prev, info); },
-      refused: function (why) { drop(REFUSED[why] || REFUSED.bad); },
+      refused: function (why) { drop(REFUSED.hasOwnProperty(why) ? REFUSED[why] : REFUSED.bad); },
       ended: function () { drop('Der Raum wurde geschlossen.'); } });
   }
   /* Der Raum ist zu: Ein fertiges Spiel bleibt stehen, ein laufendes kann nicht weitergehen */
