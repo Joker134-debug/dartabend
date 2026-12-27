@@ -1,0 +1,12 @@
+name = "dartabend"
+main = "worker.js"
+compatibility_date = "2026-12-01"
+
+[vars]
+MAX_MEMBERS = "30"
+
+# database_id beim Einrichten eintragen. SETUP_CODE (mindestens 12 Zeichen) wird als Secret gesetzt, nie hier.
+[[d1_databases]]
+binding = "DB"
+database_name = "dartabend"
+database_id = "HIER_EINTRAGEN"
