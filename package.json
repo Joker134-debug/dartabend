@@ -7,9 +7,9 @@
     "test": "test"
   },
   "scripts": {
-    "test": "node --test test/engine.test.js test/security.test.js",
+    "test": "node --test test/engine.test.js test/net.test.js test/security.test.js",
     "build": "node tools/build.js",
-    "test:ui": "node --test test/ui.test.js"
+    "test:ui": "node --test test/ui.test.js test/online.test.js"
   },
   "keywords": [],
   "author": "",
@@ -18,6 +18,8 @@
     "@fontsource/barlow": "^6.0.1",
     "@fontsource/barlow-condensed": "^6.0.1",
     "acorn": "^8.19.2",
+    "peer": "^1.0.2",
+    "peerjs": "^1.5.5",
     "playwright-core": "^1.66.1"
   }
 }

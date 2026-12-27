@@ -6,15 +6,15 @@ const root = path.join(__dirname, '..'), read = f => fs.readFileSync(path.join(r
 const font = (fam, file, w) => `@font-face{font-family:"${fam}";font-weight:${w};font-display:swap;src:url(data:font/woff2;base64,${fs.readFileSync(path.join(root, 'src/fonts', file)).toString('base64')}) format("woff2")}`;
 const css = [font('Inter', 'inter.woff2', '100 900'), read('src/style.css')].join('\n');
 /* Content-Security-Policy: Nur die eigenen Skripte laufen (per Prüfsumme), Daten gehen nur an erlaubte Adressen.
-   Braucht der Online-Modus einen Server, gehört dessen Adresse hier hinein, z. B. 'wss://…'. */
-const SERVER = [];
+   SERVER ist der Vermittler für das Online-Spiel (Vorgabe von PeerJS), siehe src/net.js. */
+const SERVER = ['https://0.peerjs.com', 'wss://0.peerjs.com'];
 const csp = web => {
   const hashes = [...js.matchAll(/<script>([\s\S]*?)<\/script>/g)].map(m => `'sha256-${crypto.createHash('sha256').update(m[1]).digest('base64')}'`);
   const rules = ["default-src 'none'", `script-src ${hashes.join(' ')}`, "style-src 'unsafe-inline'", "img-src 'self' data:", 'font-src data:',
     `connect-src ${[...(web ? ["'self'"] : []), ...SERVER].join(' ') || "'none'"}`, ...(web ? ["manifest-src 'self'", "worker-src 'self'"] : []), "base-uri 'none'", "form-action 'none'"];
   return `<meta http-equiv="Content-Security-Policy" content="${rules.join('; ')}"><meta name="referrer" content="no-referrer">\n`;
 };
-const js = ['engine', 'store', 'board', 'app'].map(f => `<script>\n${read(`src/${f}.js`)}</script>`).join('\n');
+const js = ['vendor/peerjs.min', 'engine', 'store', 'net', 'board', 'app'].map(f => `<script>\n${read(`src/${f}.js`)}</script>`).join('\n');
 const page = (head, web) => read('src/index.html').replace('<!--HEAD-->', () => csp(web) + head + `<style>\n${css}</style>`).replace('<!--SCRIPTS-->', () => js);
 fs.rmSync(path.join(root, 'dist'), { recursive: true, force: true });
 fs.rmSync(path.join(root, 'docs'), { recursive: true, force: true });

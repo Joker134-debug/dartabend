@@ -62,7 +62,24 @@
     var cfg = c && cleanCfg(c.cfg), ev = c && cleanEvents(c.events);
     if (!cfg || !ev || !goodId(c.id)) return null;
     try { root.Engine.replay(cfg, ev); } catch (e) { return null; }
-    return { id: c.id, at: cleanTime(c.at), cfg: cfg, events: ev };
+    var r = { id: c.id, at: cleanTime(c.at), cfg: cfg, events: ev };
+    if (c.net !== undefined) { r.net = cleanNet(c.net); if (!r.net) return null; }
+    return r;
+  }
+  /* Zugang zum Raum eines Online-Spiels, damit es nach dem Neuladen weitergeht. Bleibt auf dem Gerät. */
+  function cleanPlayers(l) {
+    var r = list(l).map(cleanPlayer), seen = Object.create(null);
+    if (!r.length || r.length > 8 || !r.every(function (p) { return p && !seen[p.id] && (seen[p.id] = true); })) return null;
+    return r.map(function (p) { return { id: p.id, name: p.name }; });
+  }
+  function goodToken(x) { return typeof x === 'string' && /^[A-Z2-9]{24}$/.test(x); }
+  function cleanNet(n) {
+    var me = n && cleanPlayers(n.me);
+    if (!me || !oneOf(n.role, ['host', 'guest']) || !/^[A-Z2-9]{8}$/.test(n.code) || !goodToken(n.secret)) return null;
+    return { role: n.role, code: String(n.code), secret: n.secret, me: me, members: list(n.members).map(function (m) {
+      var ps = m && goodToken(m.token) && cleanPlayers(m.players);
+      return ps ? { token: m.token, players: ps } : null;
+    }).filter(Boolean).slice(0, 8) };
   }
   function pickValid(base, raw, rules) {
     Object.keys(rules).forEach(function (k) { if (raw && rules[k](raw[k])) base[k] = raw[k]; });
@@ -132,5 +149,5 @@
     return added;
   }
 
-  root.Store = { load: load, save: save, uid: uid, cleanName: cleanName, exportText: exportText, importText: importText };
+  root.Store = { load: load, save: save, uid: uid, cleanName: cleanName, cleanPlayers: cleanPlayers, cleanCfg: cleanCfg, goodId: goodId, goodToken: goodToken, exportText: exportText, importText: importText };
 })(typeof self !== 'undefined' ? self : this);
