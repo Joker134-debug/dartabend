@@ -34,7 +34,7 @@ test('Ganzes Spiel auf zwei Geräten mit Abbruch, Revanche und Statistik', async
   const code = (await h.locator('.code').textContent()).replace(' ', '');
   const g = await device('Ben', 390, 844, '#raum=' + code);
   a.equal(await g.inputValue('.join input'), code); await g.shot('online_beitreten'); await g.t('Beitreten');
-  await g.see('Es geht los'); await h.see('Ben'); await h.shot('online_raum'); await g.shot('online_lobby_gast');
+  await g.see('Es geht los'); await h.getByRole('button', { name: 'Ben entfernen' }).waitFor(); await h.shot('online_raum'); await g.shot('online_lobby_gast');
   await h.t('Spiel starten'); await g.see('Anna wirft'); await g.shot('online_warten');
   a.equal(await g.locator('.pad button').count(), 0);
   await h.t('100'); await g.left('201,301'); await h.see('Ben wirft'); await h.shot('online_warten_laptop');
@@ -60,6 +60,10 @@ test('Falscher Code, Raum verlassen, laufendes Spiel', async () => {
   const p = await device('Cem', 768, 1024);
   await p.t('Online gegen Freunde'); await p.fill('.join input', 'abc'); await p.t('Beitreten'); await p.see('Der Code hat acht Zeichen');
   await p.fill('.join input', 'abcd efgh'); await p.t('Beitreten'); await p.see('gerade kein Raum offen'); await p.t('Raum verlassen');
-  await p.t('Raum eröffnen'); await p.locator('.code').waitFor(); await p.t('Raum schließen'); await p.see('Raum beitreten');
+  await p.t('Raum eröffnen'); await p.locator('.code').waitFor();
+  const q = await device('Dora', 390, 844, '#raum=' + (await p.locator('.code').textContent()).replace(' ', ''));
+  await q.t('Beitreten'); await p.getByRole('button', { name: 'Dora entfernen' }).click(); await q.see('Du wurdest aus diesem Raum entfernt.');
+  a.equal(await p.getByText('Dora').count(), 0); a.deepEqual(q.errs, []);
+  await p.t('Raum schließen'); await p.see('Raum beitreten');
   a.deepEqual(p.errs, []);
 });

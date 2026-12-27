@@ -154,7 +154,7 @@
 
   /* ---------- Online ---------- */
   var PAGE = 'https://joker134-debug.github.io/dartabend/';
-  var REFUSED = { running: 'In diesem Raum läuft schon ein Spiel.', full: 'Der Raum ist voll. Es passen höchstens acht Spieler hinein.',
+  var REFUSED = { out: 'Du wurdest aus diesem Raum entfernt.', running: 'In diesem Raum läuft schon ein Spiel.', full: 'Der Raum ist voll. Es passen höchstens acht Spieler hinein.',
     twice: 'Einer der gewählten Spieler ist in diesem Raum schon dabei. Wähle, wer wirklich an diesem Gerät wirft.',
     bad: 'Die Geräte verstehen sich nicht. Lade die App auf beiden Geräten neu, damit beide dieselbe Fassung haben.' };
   var PROBLEM = { closed: 'Unter diesem Code ist gerade kein Raum offen. Wer eröffnet hat, muss die App offen lassen. Ich versuche es weiter.',
@@ -197,7 +197,7 @@
     return h + '<h1>' + (host ? 'Dein Raum' : 'Raum ' + code(room.code)) + '</h1>' +
       (host ? '<div class="code glass" aria-label="Code">' + code(room.code) + '</div>' + btn('share', '', 'Einladung verschicken', 'big') : '') +
       (room.online ? '' : '<p class="warn" role="status">' + esc((!host && PROBLEM[room.problem]) || 'Verbinde …') + '</p>') +
-      (list.length ? '<h2>Reihenfolge</h2><div class="list">' + list.map(function (p) { return '<div class="cell">' + avatar(p) + '<span class="txt pad-l">' + esc(p.name) + '</span></div>'; }).join('') + '</div>' : '') +
+      (list.length ? '<h2>Reihenfolge</h2><div class="list">' + list.map(function (p) { return '<div class="cell">' + avatar(p) + '<span class="txt pad-l">' + esc(p.name) + '</span>' + (host && !room.info.me.some(function (q) { return q.id === p.id; }) ? btn('kick', p.id, 'Entfernen', 'link', ' aria-label="' + esc(p.name) + ' entfernen"') : '') + '</div>'; }).join('') + '</div>' : '') +
       (host ? '<div class="chips">' + btn('netshuffle', '', ic('shuffle') + 'Auslosen', '', list.length > 1 ? '' : ' disabled') + '</div><p class="foot">' + esc(cfgText(db.setup)) + '</p><div class="go">' +
         btn('netstart', '', full ? 'Spiel starten' : 'Warte auf Mitspieler', 'primary big', full ? '' : ' disabled') + '</div>'
         : ui.lobby ? '<p class="foot">' + esc(cfgText(ui.lobby)) + '. Es geht los, sobald der Raum gestartet wird.</p>' : '') +
@@ -240,7 +240,8 @@
   }
   function receive(g, prev, info) {
     var old = db.current, n = g.events.length;
-    if (prev) record(prev, true);
+    /* Das vorige Spiel zählt nur, wenn es hier wirklich lief. Kein Dartspiel dauert unter 20 Sekunden. */
+    if (prev && N.continues(old, prev) && Date.now() - (ui.recorded || 0) > 20000 && record(prev, true)) ui.recorded = Date.now();
     ui.sent = false;
     if (old && old.id === g.id && n === old.events.length + 1 && old.events.every(function (e, i) { return e === g.events[i]; })) {
       closeAsk(); commit(g.events[n - 1]);
@@ -593,9 +594,9 @@
   /* Schreibt ein fertiges Spiel in die Statistik. Online-Mitspieler werden wie beim Einfügen von Daten
      über Kennung oder Namen zugeordnet und sonst neu angelegt. */
   function record(g, foreign) {
-    if (db.history.some(function (m) { return m.id === g.id; })) return;
+    if (db.history.some(function (m) { return m.id === g.id; })) return false;
     var s = E.replay(g.cfg, g.events), cfg = g.cfg;
-    if (s.winner < 0) return;
+    if (s.winner < 0) return false;
     if (foreign) {
       var used = [];
       cfg = Object.assign({}, cfg, { players: cfg.players.map(function (p) {
@@ -608,6 +609,7 @@
     }
     db.history.push({ id: g.id, at: g.at, cfg: cfg, events: g.events, winner: s.winner, stats: s.players.map(function (p) { return p.st; }) });
     save();
+    return true;
   }
   function archive() {
     record(db.current, !!net());
@@ -648,6 +650,7 @@
       room.info.members = room.saved();
       begin(cfg, room.info); room.publish();
     },
+    kick: function (id) { room.kick(id); },
     netshuffle: function () { room.shuffle(); },
     leave: function () { leave(); },
     share: function () {

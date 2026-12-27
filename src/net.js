@@ -12,7 +12,7 @@
 
   var ABC = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789', PREFIX = 'dartabend-1-';
   var MAX_IN = 4096, MAX_GAME = 200000, MAX_EVENTS = 4000, MAX_PLAYERS = 8;
-  var PING = 4000, DEAD = 13000, HELLO = 10000, RATE = 20;
+  var PING = 4000, DEAD = 13000, HELLO = 3000, RATE = 20, HELLOS = 10, SILENT = 16;
   var EVENT = /^(M|[SDT]\d{1,2}|#\d{1,3}(\/[123]\/[0-3])?)$/;
 
   /* ---------- Prüfungen: Alles, was von außen kommt, wird neu aufgebaut statt übernommen ---------- */
@@ -35,7 +35,7 @@
     var cfg = cleanCfg(g.cfg);
     if (!cfg || !g.events.every(function (e) { return typeof e === 'string' && EVENT.test(e); })) return null;
     try { E.replay(cfg, g.events); } catch (e) { return null; }
-    return { id: g.id, at: +g.at || 0, cfg: cfg, events: g.events.slice() };
+    return { id: g.id, at: S.cleanTime(g.at), cfg: cfg, events: g.events.slice() };
   }
   function parse(text, max) {
     if (typeof text !== 'string' || text.length > max) return null;
@@ -51,13 +51,17 @@
     var s = E.replay(game.cfg, game.events);
     return s.winner >= 0 ? null : s.players[s.turn].id;
   }
+  /* Ist b die Fortsetzung des Spiels a, das hier schon lief? */
+  function continues(a, b) {
+    return !!a && !!b && a.id === b.id && JSON.stringify(cleanCfg(a.cfg)) === JSON.stringify(cleanCfg(b.cfg)) && a.events.every(function (e, i) { return e === b.events[i]; });
+  }
   function has(players, id) { return players.some(function (p) { return p.id === id; }); }
 
   /* ---------- Raum des Gastgebers, unabhängig vom Übertragungsweg ----------
      o: { me, members, setup(), game(), prev(), play(ev), undo(), change() } */
   function hostRoom(o) {
     var members = (o.members || []).map(function (m) { return { token: m.token, players: m.players, link: null }; });
-    var links = [], order = [];
+    var links = [], order = [], banned = Object.create(null), rates = Object.create(null), hellos = { since: 0, count: 0 };
 
     function everyone() {
       var all = o.me.slice();
@@ -87,9 +91,23 @@
     }
     function refuse(link, why) { link.send(JSON.stringify({ t: 'no', why: why })); setTimeout(link.close, 500); }
 
+    function many(r, max) {
+      var now = Date.now();
+      if (now - r.since > 1000) { r.since = now; r.count = 0; }
+      return ++r.count > max;
+    }
+    /* Schickt den ganzen Stand zurück, je Gast höchstens einmal pro Sekunde */
+    function correct(m) {
+      if (m.timer) return;
+      m.timer = setTimeout(function () { m.timer = 0; m.sent = Date.now(); if (m.link) m.link.send(JSON.stringify(message())); }, Math.max(0, 1000 - (Date.now() - (m.sent || 0))));
+    }
+
     function hello(link, m) {
       var players = S.cleanPlayers(m.players), g = o.game();
       if (!S.goodToken(m.token) || !players) return refuse(link, 'bad');
+      if (banned[m.token]) return refuse(link, 'out');
+      /* Gezählt wird je Schlüssel, damit Neuverbinden die Grenze nicht zurücksetzt */
+      if (many(rates[m.token] = rates[m.token] || { since: 0, count: 0 }, RATE)) return link.close();
       var old = members.filter(function (x) { return x.token === m.token; })[0];
       if (g && !old) return refuse(link, 'running');
       if (!g) {
@@ -112,8 +130,7 @@
 
     function receive(link, text) {
       var now = Date.now();
-      if (now - link.since > 1000) { link.since = now; link.count = 0; }
-      if (++link.count > RATE) return link.close();
+      if (link.member ? many(rates[link.member.token], RATE) : many(link, RATE) || many(hellos, HELLOS)) return link.close();
       var m = parse(text, MAX_IN), g = o.game();
       if (!m) return link.close();
       link.seen = now;
@@ -129,7 +146,7 @@
         if (ok) { try { E.replay(g.cfg, g.events.concat(m.ev)); } catch (e) { ok = false; } }
         if (ok) return o.play(m.ev);
       } else if (ok && has(link.member.players, lastBy(g))) return o.undo();
-      link.send(JSON.stringify(message()));
+      correct(link.member);
     }
 
     function drop(link) {
@@ -144,14 +161,24 @@
     return {
       /* wire: { send(text), close() }. Liefert { receive(text), closed() }. */
       connect: function (wire) {
-        if (links.length >= 2 * MAX_PLAYERS) { wire.close(); return null; }
+        /* Wer sich nicht vorstellt, macht Platz für den Nächsten */
+        var silent = links.filter(function (l) { return !l.member; });
+        if (silent.length >= SILENT) silent[0].close();
         var link = { send: wire.send, close: wire.close, member: null, seen: Date.now(), since: 0, count: 0 };
         links.push(link);
         return { receive: function (t) { receive(link, t); }, closed: function () { drop(link); } };
       },
       tick: function () {
         var now = Date.now();
+        Object.keys(rates).forEach(function (t) { if (now - rates[t].since > 5000 && !members.some(function (m) { return m.token === t; })) delete rates[t]; });
         links.slice().forEach(function (l) { if (now - l.seen > (l.member ? DEAD : HELLO)) l.close(); });
+      },
+      kick: function (id) {
+        members.filter(function (m) { return has(m.players, id); }).forEach(function (m) {
+          var l = m.link;
+          banned[m.token] = true;
+          if (l) { refuse(l, 'out'); drop(l); }
+        });
       },
       shuffle: function () {
         for (var i = order.length - 1; i > 0; i--) { var j = Math.floor(Math.random() * (i + 1)), t = order[i]; order[i] = order[j]; order[j] = t; }
@@ -177,7 +204,7 @@
   /* o wie bei hostRoom, dazu code und secret */
   function host(o) {
     var room = hostRoom(o), peer = null, timer = 0, open = 0, done = false, tries = 0;
-    var self = { role: 'host', code: o.code, online: false, players: room.players, off: room.off, publish: room.publish, shuffle: room.shuffle, saved: room.saved };
+    var self = { role: 'host', code: o.code, online: false, players: room.players, off: room.off, publish: room.publish, shuffle: room.shuffle, kick: room.kick, saved: room.saved };
 
     function status(on) { if (self.online !== on) { self.online = on; o.change(); } }
     function again() {
@@ -208,7 +235,7 @@
         conn.on('close', gone); conn.on('error', gone);
       });
     }
-    var beat = setInterval(room.tick, PING);
+    var beat = setInterval(room.tick, 1000);
     start();
     self.wake = function () { if (!self.online || !peer || peer.disconnected || peer.destroyed) { tries = 0; clearTimeout(timer); start(); } };
     self.close = function (final) {
@@ -262,9 +289,11 @@
       if (m.t === 'bye') return finish(o.ended);
       if (m.t !== 'lobby' && m.t !== 'game') return;
       self.online = true; self.problem = null; tries = 0;
-      if (m.t === 'lobby') { var cfg = cleanCfg(m.cfg); return cfg ? o.lobby(cfg) : finish(o.refused, 'bad'); }
+      /* Nur Spiele, in denen die eigenen Spieler vorkommen */
+      var mine = function (c) { return o.me.every(function (p) { return has(c.players, p.id); }); };
+      if (m.t === 'lobby') { var cfg = cleanCfg(m.cfg); return cfg && mine(cfg) ? o.lobby(cfg) : finish(o.refused, 'bad'); }
       var g = cleanGame(m);
-      if (!g) return finish(o.refused, 'bad');
+      if (!g || !mine(g.cfg)) return finish(o.refused, 'bad');
       off = Array.isArray(m.off) ? m.off.filter(function (id) { return has(g.cfg.players, id); }) : [];
       o.game(g, m.prev ? cleanGame(m.prev) : null);
     }
@@ -288,7 +317,7 @@
 
   var api = { available: function () { return !!(root.Peer && root.RTCPeerConnection && root.crypto); },
     newCode: function () { return random(8); }, newToken: function () { return random(24); }, cleanCode: cleanCode,
-    cleanCfg: cleanCfg, cleanGame: cleanGame, lastBy: lastBy, turnOf: turnOf, hostRoom: hostRoom, host: host, join: join };
+    cleanCfg: cleanCfg, cleanGame: cleanGame, lastBy: lastBy, turnOf: turnOf, continues: continues, hostRoom: hostRoom, host: host, join: join };
   if (typeof module !== 'undefined' && module.exports) module.exports = api;
   else root.Net = api;
 })(typeof self !== 'undefined' ? self : globalThis);

@@ -57,6 +57,33 @@ test('Wer hinein darf', () => {
   a.deepEqual(t.room.off(), []); a.equal(again.last().id, 'g1'); a.equal(t.room.players()[1].id, 'a2');
 });
 
+test('Entfernte, stumme und hektische Gäste', t0 => {
+  t0.mock.timers.enable({ apis: ['setTimeout', 'Date'], now: 1e12 });
+  const t = table(), x = t.guest(T('A'), [{ id: 'x', name: 'Fremder' }]);
+  t.room.kick('x'); a.equal(x.last().why, 'out'); a.equal(t.room.players().length, 1);
+  a.equal(t.guest(T('A'), [{ id: 'y', name: 'Wieder' }]).last().why, 'out');
+  const silent = Array.from({ length: 40 }, () => t.guest());
+  a.equal(silent.filter(s => s.open).length, 16);
+  t0.mock.timers.tick(2000);
+  const g = t.guest(T('B'), [{ id: 'ben', name: 'Ben' }]); a.equal(g.last().t, 'lobby');
+  t0.mock.timers.tick(1500); t.room.tick(); a.equal(silent.filter(s => s.open).length, 0); a.ok(g.open);
+  t.start();
+  let links = 0;
+  for (let i = 0; i < 100; i++) { const r = t.guest(T('B'), [{ id: 'ben', name: 'Ben' }]); if (r.open) links++; }
+  a.ok(links <= 20, 'Neuverbinden umgeht die Grenze nicht: ' + links);
+  t0.mock.timers.tick(2000);
+  const b = t.guest(T('B'), [{ id: 'ben', name: 'Ben' }]), before = b.got.length;
+  for (let i = 0; i < 15; i++) b.say({ t: 'play', id: 'g1', n: 7, ev: '#60' });
+  t0.mock.timers.tick(100); a.equal(b.got.length, before + 1, 'ganzer Stand nur einmal pro Sekunde');
+});
+
+test('Voriges Spiel zählt nur, wenn es hier lief', () => {
+  const cfg = Object.assign({}, setup, { players: [{ id: 'a', name: 'A' }, { id: 'b', name: 'B' }] }), g = { id: 'g', cfg, events: ['#60'] };
+  a.equal(N.continues(g, { ...g, events: ['#60', '#45'] }), true);
+  for (const p of [{ ...g, id: 'h' }, { ...g, events: ['#61'] }, { ...g, events: [] }, { ...g, cfg: { ...cfg, legs: 2 } }]) a.equal(N.continues(g, p), false);
+  a.equal(N.continues(null, g), false);
+});
+
 test('Gast glaubt keinem Spielstand, der nach den Regeln nicht aufgeht', () => {
   const cfg = Object.assign({}, setup, { players: [{ id: 'a', name: 'A' }, { id: 'b', name: 'B' }] });
   const g = { id: 'g', at: 1, cfg, events: ['#60'], winner: 1 };
