@@ -120,3 +120,14 @@ test('Mit Animationen: Rest zählt herunter, Treffer erscheinen, 180 und Sieg', 
   await p.getByText('Sieg für').waitFor(); await p.waitForTimeout(900); await p.shot('laptop_sieg');
   a.deepEqual(p.errs, []);
 });
+
+test('Eingeschleustes Skript läuft nicht, Daten gehen nicht an fremde Server', async () => {
+  const p = await open(sizes.laptop);
+  const r = await p.evaluate(async () => {
+    const d = document.createElement('div'); d.innerHTML = '<img src=x onerror="window.boese=1">'; document.body.append(d);
+    const blocked = new Promise(ok => document.addEventListener('securitypolicyviolation', e => e.effectiveDirective === 'connect-src' && ok(true)));
+    fetch('http://127.0.0.1:9/').catch(() => {});
+    return { blocked: await Promise.race([blocked, new Promise(ok => setTimeout(ok, 1500, false))]), boese: !!window.boese };
+  });
+  a.deepEqual(r, { blocked: true, boese: false });
+});

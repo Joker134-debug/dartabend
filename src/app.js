@@ -449,8 +449,14 @@
     },
     import: function () {
       ask('Daten einfügen', [['Übernehmen', function () {
+        var players = db.players, history = db.history;
         try {
-          var n = S.importText(db, el.querySelector('textarea').value.trim()); save();
+          var n = S.importText(db, el.querySelector('textarea').value.trim());
+          if (!S.save(db)) {
+            db.players = players; db.history = history; save();
+            return ask('Zu wenig Speicherplatz', [['OK', function () {}]], { text: 'Die Sicherung passt nicht auf dieses Gerät. Deine bisherigen Daten sind unverändert.' });
+          }
+          saveFailed = false;
           ask(n + (n === 1 ? ' Spiel' : ' Spiele') + ' übernommen', [['OK', function () {}]]);
         } catch (e) { ask('Das hat nicht geklappt', [['Nochmal', act.import], cancel()], { text: 'Der Text ist keine vollständige Sicherung aus dieser App.' }); }
       }, 'primary'], cancel()], { html: '<textarea id="data" aria-label="Daten" placeholder="Hier einfügen"></textarea>' });
@@ -475,7 +481,7 @@
   });
   el.addEventListener('submit', function (e) {
     e.preventDefault();
-    var name = e.target.n.value.trim().replace(/\s+/g, ' ');
+    var name = S.cleanName(e.target.n.value);
     if (!name) return;
     var hit = db.players.filter(function (p) { return p.name.toLowerCase() === name.toLowerCase(); })[0];
     if (e.target.classList.contains('rename')) {

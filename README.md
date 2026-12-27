@@ -15,3 +15,9 @@ Bauen: `node tools/build.js` (nur Node nötig). Testen: `npm i`, `npm test`, `CH
 - Ein Spiel ist `cfg` plus Ereignisliste, der Stand wird immer neu berechnet. Online-Spiel soll dieselbe Liste übertragen.
 - Überworfen zählt als 3 Pfeile mit 0 Punkten. Rest 50 zählt bei Einzelpfeilen als Doppelversuch, wenn 25/Bull getroffen wurde oder es der letzte Pfeil war.
 - Speicherschlüssel `dart.v1`: bestehende Daten müssen nach Updates lesbar bleiben.
+
+## Sicherheit
+- Alles aus Speicher, Sicherung oder Netz ist fremd: erst durch die Prüfung in `src/store.js`, Anzeige immer über `esc()`. Neue Spielarten, Startwerte oder Einstellungen dort eintragen, sonst werden sie beim Laden verworfen (Original bleibt unter `dart.v1.defekt`).
+- `tools/build.js` setzt eine Content-Security-Policy mit Prüfsummen. Keine `onclick`-Attribute, keine fremden Skripte. Server-Adressen für Online in `SERVER` eintragen.
+- Der Service Worker speichert nur die Dateien aus `FILES`.
+- Keine Schlüssel oder Passwörter ins Repository, es ist öffentlich.
